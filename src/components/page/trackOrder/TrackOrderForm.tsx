@@ -16,7 +16,8 @@ const trackSchema = z.object({
         .string()
         .trim()
         .min(1, 'Order number is required')
-        .regex(/^ORD-\d{5,10}$/i, 'Use the format ORD-00012'),
+        // 4+ digits: the earliest orders are ORD-0001…ORD-0004.
+        .regex(/^ORD-\d{4,10}$/i, 'Use the format ORD-00012'),
     phone: z
         .string()
         .trim()
