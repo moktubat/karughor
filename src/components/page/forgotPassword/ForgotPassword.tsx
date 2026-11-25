@@ -17,7 +17,6 @@ const ForgotPassword = () => {
     const router = useRouter();
     const [step, setStep] = useState<Step>('phone');
     const [phone, setPhone] = useState('');
-    const [maskedEmail, setMaskedEmail] = useState('');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const { showSuccess, showError } = useToast();
@@ -40,13 +39,14 @@ const ForgotPassword = () => {
         setError('');
 
         try {
-            const res = await api.post('/auth/forgot-password', { phone: data.phone });
+            await api.post('/auth/forgot-password', { phone: data.phone });
 
             setPhone(data.phone);
-            setMaskedEmail(res.data?.data?.maskedEmail || '');
             setStep('otp');
 
-            showSuccess('OTP sent successfully!');
+            // The server answers the same way for every phone (MED-03), so do not
+            // claim that a code was definitely sent.
+            showSuccess('Request received. Check your email for the code.');
         } catch (err: any) {
             const message =
                 err.response?.data?.error?.message ||
@@ -168,18 +168,12 @@ const ForgotPassword = () => {
                             Enter OTP
                         </h1>
 
-                        {maskedEmail ? (
-                            <p className="text-center text-[#818B9C] mb-2 text-sm">
-                                OTP sent to <span className="font-semibold text-[#0B0F0E]">{maskedEmail}</span>
-                            </p>
-                        ) : (
-                            <p className="text-center text-[#818B9C] mb-2 text-sm">
-                                OTP sent to your registered email address.
-                            </p>
-                        )}
+                        <p className="text-center text-[#818B9C] mb-2 text-sm">
+                            If this phone number belongs to an account with an email address, we&apos;ve sent a 6-digit code to that email.
+                        </p>
 
                         <p className="text-center text-xs text-[#818B9C] mb-8">
-                            Check your inbox and spam folder. OTP expires in 15 minutes.
+                            Check your inbox and spam folder. The code expires in 10 minutes. No email? Contact support.
                         </p>
 
                         {error && (

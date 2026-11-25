@@ -156,3 +156,11 @@ test('customer: My Orders explains that guest orders are not listed', async ({ p
     await expect(page.getByText("Orders placed without logging in don't appear here.")).toBeVisible();
     await expect(page.getByRole('link', { name: 'Track a guest order' })).toHaveAttribute('href', '/track-order');
 });
+
+test('forgot password: the same neutral message for any phone (no account enumeration)', async ({ page }) => {
+    await page.goto('/forgot-password');
+    await page.getByPlaceholder('01XXXXXXXXX').fill(nextPhone()); // not registered
+    await page.getByRole('button', { name: 'Send OTP' }).click();
+    await expect(page.getByRole('heading', { name: 'Enter OTP' })).toBeVisible();
+    await expect(page.getByText('If this phone number belongs to an account with an email address')).toBeVisible();
+});
