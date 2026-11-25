@@ -22,6 +22,31 @@ const STATUS_OPTIONS = [
     { value: 'cancelled', label: 'Cancelled' },
 ];
 
+// HIGH-05: the server sends allowedTransitions with every order; the buttons
+// follow it. (Fallback for an older backend: the previous fixed list.)
+const LEGACY_ACTIONS = ['confirmed', 'shipped', 'delivered', 'cancelled'];
+const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+type StatusAction = { status: string; restock?: boolean; label: string };
+type LifecycleFields = { status: string; allowedTransitions?: string[]; stockRestored?: boolean };
+
+function statusActions(order: LifecycleFields): StatusAction[] {
+    const allowed: string[] = Array.isArray(order.allowedTransitions)
+        ? order.allowedTransitions
+        : ['delivered', 'cancelled'].includes(order.status) ? [] : LEGACY_ACTIONS.filter((s) => s !== order.status);
+    return allowed.flatMap((s): StatusAction[] =>
+        // LOW-14 / D-3: for a return the admin decides whether the items go back to stock.
+        s === 'returned'
+            ? [
+                { status: s, restock: true, label: 'Returned (restock items)' },
+                { status: s, restock: false, label: 'Returned (no restock)' },
+            ]
+            : [{ status: s, label: capitalise(s) }],
+    );
+}
+
+const canRestock = (order: LifecycleFields) => order.status === 'returned' && order.stockRestored === false;
+
 const NEXT_STATUS: Record<string, string> = {
     new: 'confirmed',
     confirmed: 'shipped',
@@ -93,10 +118,10 @@ const OrdersManagement = () => {
 
     // ── status mutation ───────────────────────────────────────────────────────
     const { mutate: updateStatus } = useMutation({
-        mutationFn: async ({ orderId, status }: { orderId: string; status: string }) => {
+        mutationFn: async ({ orderId, status, restock }: { orderId: string; status: string; restock?: boolean }) => {
             setUpdatingId(orderId);
-            setUpdatingStatus(status);
-            return api.patch(`/orders/${orderId}/status`, { status });
+            setUpdatingStatus(restock === undefined ? status : `${status}:${restock}`);
+            return api.patch(`/orders/${orderId}/status`, restock === undefined ? { status } : { status, restock });
         },
 
         onSuccess: (_, variables) => {
@@ -119,6 +144,20 @@ const OrdersManagement = () => {
         onSettled: () => {
             setUpdatingId(null);
             setUpdatingStatus(null);
+        },
+    });
+
+    // ── restore stock for a returned order (once; LOW-14) ────────────────────
+    const { mutate: restockOrder, isPending: isRestocking } = useMutation({
+        mutationFn: async (orderId: string) => api.post(`/orders/admin/${orderId}/restock`, {}),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
+            queryClient.invalidateQueries({ queryKey: ['admin-orders-counts'] });
+            setSelectedOrder(null);
+            showSuccess('Stock restored');
+        },
+        onError: (err) => {
+            showError(getApiErrorMessage(err, 'Failed to restore stock'));
         },
     });
 
@@ -388,6 +427,12 @@ const OrdersManagement = () => {
                                     <span className="text-[#818B9C]">Delivery</span>
                                     <span className="font-semibold">৳{selectedOrder.deliveryCharge}</span>
                                 </div>
+                                {selectedOrder.tax > 0 && (
+                                    <div className="flex justify-between">
+                                        <span className="text-[#818B9C]">Tax ({selectedOrder.taxPercentage}%)</span>
+                                        <span className="font-semibold">৳{selectedOrder.tax}</span>
+                                    </div>
+                                )}
                                 <div className="flex justify-between pt-2 border-t border-[#E4E9EE]">
                                     <span className="font-semibold text-[#0B0F0E]">Total (COD)</span>
                                     <span className="font-bold text-[#C85A3A] text-lg">৳{selectedOrder.total}</span>
@@ -405,29 +450,36 @@ const OrdersManagement = () => {
                             {/* Status actions */}
                             <div>
                                 <h3 className="text-base font-semibold text-[#0B0F0E] mb-3">Update Status</h3>
+                                {statusActions(selectedOrder).length === 0 && !canRestock(selectedOrder) && (
+                                    <p className="text-sm text-[#818B9C]">
+                                        This order is {selectedOrder.status}; its status can no longer change.
+                                    </p>
+                                )}
                                 <div className="flex flex-wrap gap-2">
-                                    {['confirmed', 'shipped', 'delivered', 'cancelled'].map((s) => (
+                                    {statusActions(selectedOrder).map(({ status: s, restock, label }) => {
+                                        const key = restock === undefined ? s : `${s}:${restock}`;
+                                        return (
+                                            <button
+                                                key={key}
+                                                onClick={() => updateStatus({ orderId: selectedOrder._id, status: s, restock })}
+                                                disabled={updatingId === selectedOrder._id}
+                                                className="px-4 py-2 rounded-lg text-sm font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed border border-[#C85A3A] text-[#C85A3A] hover:bg-[#C85A3A] hover:text-white"
+                                            >
+                                                {updatingStatus === key ? <FaSpinner className="animate-spin inline mr-1" /> : null}
+                                                {label}
+                                            </button>
+                                        );
+                                    })}
+                                    {canRestock(selectedOrder) && (
                                         <button
-                                            key={s}
-                                            onClick={() => updateStatus({ orderId: selectedOrder._id, status: s })}
-                                            disabled={
-                                                updatingId === selectedOrder._id ||
-                                                selectedOrder.status === s ||
-                                                selectedOrder.status === 'delivered' ||
-                                                selectedOrder.status === 'cancelled'
-                                            }
-                                            className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed ${selectedOrder.status === s
-                                                ? 'bg-[#C85A3A] text-white cursor-default'
-                                                : 'border border-[#C85A3A] text-[#C85A3A] hover:bg-[#C85A3A] hover:text-white'
-                                                }`}
+                                            onClick={() => restockOrder(selectedOrder._id)}
+                                            disabled={isRestocking}
+                                            className="px-4 py-2 rounded-lg text-sm font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed border border-[#C85A3A] text-[#C85A3A] hover:bg-[#C85A3A] hover:text-white"
                                         >
-                                            {updatingStatus === s
-                                                ? <FaSpinner className="animate-spin inline mr-1" />
-                                                : null
-                                            }
-                                            {s.charAt(0).toUpperCase() + s.slice(1)}
+                                            {isRestocking ? <FaSpinner className="animate-spin inline mr-1" /> : null}
+                                            Restore stock
                                         </button>
-                                    ))}
+                                    )}
                                 </div>
                             </div>
                         </div>
