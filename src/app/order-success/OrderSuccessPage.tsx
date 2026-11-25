@@ -42,7 +42,7 @@ const OrderSuccessPage = () => {
                 </p>
 
                 {orderNumber && (
-                    <div className="flex items-center justify-center gap-2 mb-8">
+                    <div className="flex items-center justify-center gap-2 mb-3">
                         <p className="text-sm text-[#818B9C]">
                             Order No:{' '}
                             <span className="font-semibold text-[#0B0F0E] font-mono">
@@ -63,9 +63,9 @@ const OrderSuccessPage = () => {
 
                 {/* Track later (CRIT-01b): order number + phone, no login needed */}
                 {orderNumber && (
-                    <p className="text-sm text-[#818B9C] mb-6">
+                    <p className="text-sm text-[#818B9C] mb-8">
                         Save your order number to{' '}
-                        <Link href={`/track-order?orderNumber=${encodeURIComponent(orderNumber)}`} className="text-[#C85A3A] hover:underline font-medium">
+                        <Link href={`/track-order?orderNumber=${encodeURIComponent(orderNumber)}`} className="text-[#C85A3A] hover:underline">
                             track this order
                         </Link>
                         {' '}anytime.

@@ -50,7 +50,7 @@ const STATUS_BADGES: Record<string, string> = {
 };
 
 const label = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const formatDate = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const formatDate = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 
 const inputCls = 'px-4 py-3 border border-[#E4E9EE] rounded-lg text-base focus:outline-none focus:border-[#C85A3A] focus:ring-2 focus:ring-[#C85A3A]/20';
 
@@ -117,7 +117,7 @@ const TrackOrderForm = ({ defaultOrderNumber = '' }: { defaultOrderNumber?: stri
                 <section aria-label="Order status" className="mt-8 border border-[#E4E9EE] rounded-lg p-6">
                     <div className="flex items-center justify-between gap-3 mb-4">
                         <div>
-                            <p className="font-semibold text-[#0B0F0E] font-mono">{order.orderNumber}</p>
+                            <h2 className="text-base font-semibold text-[#0B0F0E]">{order.orderNumber}</h2>
                             <p className="text-sm text-[#818B9C]">Placed on {formatDate(order.placedAt)}</p>
                         </div>
                         <span className={`px-3 py-1 rounded-full text-xs font-semibold ${STATUS_BADGES[order.status] || STATUS_BADGES.new}`}>
@@ -145,6 +145,9 @@ const TrackOrderForm = ({ defaultOrderNumber = '' }: { defaultOrderNumber?: stri
                     <div className="border-t border-[#E4E9EE] pt-3 space-y-1 text-sm">
                         <div className="flex justify-between text-[#818B9C]"><span>Subtotal</span><span>৳{order.subtotal}</span></div>
                         <div className="flex justify-between text-[#818B9C]"><span>Delivery</span><span>৳{order.deliveryCharge}</span></div>
+                        {order.discount > 0 && (
+                            <div className="flex justify-between text-[#818B9C]"><span>Discount</span><span>−৳{order.discount}</span></div>
+                        )}
                         <div className="flex justify-between font-semibold text-[#0B0F0E]"><span>Total ({order.paymentMethod === 'COD' ? 'cash on delivery' : order.paymentMethod})</span><span>৳{order.total}</span></div>
                     </div>
                 </section>

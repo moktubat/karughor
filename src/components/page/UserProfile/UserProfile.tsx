@@ -426,7 +426,7 @@ const UserProfile = () => {
                                 {/* CRIT-02: only orders placed while logged in belong to the account */}
                                 <p className="text-sm text-[#818B9C] mb-6">
                                     Orders placed without logging in don&apos;t appear here.{' '}
-                                    <Link href="/track-order" className="text-[#C85A3A] hover:underline font-medium">
+                                    <Link href="/track-order" className="text-[#C85A3A] hover:underline">
                                         Track a guest order
                                     </Link>
                                 </p>
