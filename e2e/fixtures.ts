@@ -11,7 +11,7 @@ const PIXEL = Buffer.from(
 );
 
 export const test = base.extend<{ api: APIRequestContext }>({
-    page: async ({ page }, use) => {
+    page: async ({ page }, provide) => {
         await page.route('**/*', (route) => {
             const url = new URL(route.request().url());
             // Next's image optimizer would fetch the (fake) Cloudinary URL server-side.
@@ -25,11 +25,11 @@ export const test = base.extend<{ api: APIRequestContext }>({
             }
             return route.abort();
         });
-        await use(page);
+        await provide(page);
     },
-    api: async ({}, use) => {
+    api: async ({}, provide) => {
         const ctx = await pwRequest.newContext({ baseURL: `${API_URL}/` });
-        await use(ctx);
+        await provide(ctx);
         await ctx.dispose();
     },
 });
