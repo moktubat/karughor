@@ -23,8 +23,16 @@ const STATUS_OPTIONS = [
 ];
 
 // HIGH-05: the server sends allowedTransitions with every order; the buttons
-// follow it. (Fallback for an older backend: the previous fixed list.)
-const LEGACY_ACTIONS = ['confirmed', 'shipped', 'delivered', 'cancelled'];
+// follow it. Fallback for an older backend: a copy of the backend's
+// ORDER_TRANSITIONS (karughor-backend/src/models/Order.model.ts).
+const FALLBACK_TRANSITIONS: Record<string, string[]> = {
+    new: ['confirmed', 'cancelled'],
+    confirmed: ['shipped', 'cancelled'],
+    shipped: ['delivered', 'returned'],
+    delivered: ['returned'],
+    cancelled: [],
+    returned: [],
+};
 const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 type StatusAction = { status: string; restock?: boolean; label: string };
@@ -33,7 +41,7 @@ type LifecycleFields = { status: string; allowedTransitions?: string[]; stockRes
 function statusActions(order: LifecycleFields): StatusAction[] {
     const allowed: string[] = Array.isArray(order.allowedTransitions)
         ? order.allowedTransitions
-        : ['delivered', 'cancelled'].includes(order.status) ? [] : LEGACY_ACTIONS.filter((s) => s !== order.status);
+        : FALLBACK_TRANSITIONS[order.status] ?? [];
     return allowed.flatMap((s): StatusAction[] =>
         // LOW-14 / D-3: for a return the admin decides whether the items go back to stock.
         s === 'returned'
@@ -429,7 +437,7 @@ const OrdersManagement = () => {
                                 </div>
                                 {selectedOrder.tax > 0 && (
                                     <div className="flex justify-between">
-                                        <span className="text-[#818B9C]">Tax ({selectedOrder.taxPercentage}%)</span>
+                                        <span className="text-[#818B9C]">Tax{selectedOrder.taxPercentage ? ` (${selectedOrder.taxPercentage}%)` : ''}</span>
                                         <span className="font-semibold">৳{selectedOrder.tax}</span>
                                     </div>
                                 )}
@@ -462,7 +470,7 @@ const OrdersManagement = () => {
                                             <button
                                                 key={key}
                                                 onClick={() => updateStatus({ orderId: selectedOrder._id, status: s, restock })}
-                                                disabled={updatingId === selectedOrder._id}
+                                                disabled={updatingId === selectedOrder._id || isRestocking}
                                                 className="px-4 py-2 rounded-lg text-sm font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed border border-[#C85A3A] text-[#C85A3A] hover:bg-[#C85A3A] hover:text-white"
                                             >
                                                 {updatingStatus === key ? <FaSpinner className="animate-spin inline mr-1" /> : null}
@@ -473,7 +481,7 @@ const OrdersManagement = () => {
                                     {canRestock(selectedOrder) && (
                                         <button
                                             onClick={() => restockOrder(selectedOrder._id)}
-                                            disabled={isRestocking}
+                                            disabled={isRestocking || updatingId === selectedOrder._id}
                                             className="px-4 py-2 rounded-lg text-sm font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed border border-[#C85A3A] text-[#C85A3A] hover:bg-[#C85A3A] hover:text-white"
                                         >
                                             {isRestocking ? <FaSpinner className="animate-spin inline mr-1" /> : null}

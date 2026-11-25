@@ -80,7 +80,7 @@ const Checkout = () => {
         },
     });
 
-    const { data: settingsData } = useQuery({
+    const { data: settingsData, isLoading: settingsLoading } = useQuery({
         queryKey: ['settings'],
         queryFn: async () => {
             const res = await api.get('/settings');
@@ -99,6 +99,8 @@ const Checkout = () => {
     // HIGH-10 / HIGH-09: same rules as the server (tax on goods; COD limits).
     const { tax, taxPercentage, total } = priceOrder({ subtotal, deliveryCharge, taxPercentage: settingsData?.taxPercentage });
     const blockReason = checkoutBlockReason(settingsData, total);
+    // Until the store settings arrive the tax and COD rules are unknown, so the
+    // order buttons wait (if loading fails, the server still enforces them).
 
     if (items.length === 0) {
         return (
@@ -381,7 +383,7 @@ const Checkout = () => {
                                 )}
                                 <button
                                     type="submit"
-                                    disabled={isSubmitting || !!blockReason}
+                                    disabled={isSubmitting || !!blockReason || settingsLoading}
                                     className="w-full px-8 py-4 bg-[#C85A3A] text-white rounded-lg text-lg font-semibold transition-all hover:bg-[#A84830] hover:-translate-y-0.5 hover:shadow-lg disabled:opacity-60 disabled:cursor-not-allowed disabled:translate-y-0 flex items-center justify-center gap-2"
                                 >
                                     {isSubmitting ? (

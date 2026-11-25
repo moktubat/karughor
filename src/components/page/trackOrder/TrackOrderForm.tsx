@@ -146,7 +146,7 @@ const TrackOrderForm = ({ defaultOrderNumber = '' }: { defaultOrderNumber?: stri
                     <div className="border-t border-[#E4E9EE] pt-3 space-y-1 text-sm">
                         <div className="flex justify-between text-[#818B9C]"><span>Subtotal</span><span>৳{order.subtotal}</span></div>
                         <div className="flex justify-between text-[#818B9C]"><span>Delivery</span><span>৳{order.deliveryCharge}</span></div>
-                        {!!order.tax && (
+                        {(order.tax ?? 0) > 0 && (
                             <div className="flex justify-between text-[#818B9C]"><span>Tax</span><span>৳{order.tax}</span></div>
                         )}
                         {order.discount > 0 && (

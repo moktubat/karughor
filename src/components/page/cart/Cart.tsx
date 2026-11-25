@@ -17,7 +17,7 @@ const Cart = () => {
     const { items, removeItem, updateQuantity } = useCartStore();
     const [deliveryOption, setDeliveryOption] = useState('inside_dhaka');
 
-    const { data: settingsData } = useQuery({
+    const { data: settingsData, isLoading: settingsLoading } = useQuery({
         queryKey: ['settings'],
         queryFn: async () => {
             const res = await api.get('/settings');
@@ -36,6 +36,8 @@ const Cart = () => {
     // HIGH-10 / HIGH-09: same rules as the server (tax on goods; COD limits).
     const { tax, taxPercentage, total } = priceOrder({ subtotal, deliveryCharge, taxPercentage: settingsData?.taxPercentage });
     const blockReason = checkoutBlockReason(settingsData, total);
+    // Until the store settings arrive the tax and COD rules are unknown, so the
+    // order buttons wait (if loading fails, the server still enforces them).
 
     if (items.length === 0) {
         return (
@@ -174,7 +176,7 @@ const Cart = () => {
                             )}
                             <button
                                 onClick={() => router.push(`/checkout?delivery=${deliveryOption}`)}
-                                disabled={!!blockReason}
+                                disabled={!!blockReason || settingsLoading}
                                 className="w-full px-8 py-4 bg-[#C85A3A] text-white rounded-lg text-lg font-semibold transition-all hover:bg-[#A84830] hover:-translate-y-0.5 hover:shadow-lg disabled:opacity-60 disabled:cursor-not-allowed disabled:translate-y-0"
                             >
                                 Proceed to Checkout
