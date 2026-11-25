@@ -164,3 +164,16 @@ test('forgot password: the same neutral message for any phone (no account enumer
     await expect(page.getByRole('heading', { name: 'Enter OTP' })).toBeVisible();
     await expect(page.getByText('If this phone number belongs to an account with an email address')).toBeVisible();
 });
+
+test('password policy: a weak password is rejected before it is sent', async ({ page }) => {
+    let registerCalls = 0;
+    page.on('request', (r) => { if (r.url().endsWith('/auth/register')) registerCalls++; });
+    await page.goto('/register');
+    await page.getByPlaceholder('Enter your full name').fill('Weak Password');
+    await page.getByPlaceholder('Enter your phone number').fill(nextPhone());
+    await page.getByPlaceholder('Enter your password').fill('alllowercase1');
+    await page.getByPlaceholder('Confirm your password').fill('alllowercase1');
+    await page.getByRole('button', { name: 'Create Account' }).click();
+    await expect(page.getByText('Must contain uppercase, lowercase, and a number')).toBeVisible();
+    expect(registerCalls).toBe(0);
+});

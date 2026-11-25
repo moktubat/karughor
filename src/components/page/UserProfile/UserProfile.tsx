@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { passwordSchema as passwordPolicy } from '@/lib/validation/password';
 import { useSearchParams } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
@@ -37,7 +38,7 @@ const profileSchema = z.object({
 const passwordSchema = z
     .object({
         currentPassword: z.string().min(1, 'Current password is required'),
-        newPassword: z.string().min(8, 'Password must be at least 8 characters'),
+        newPassword: passwordPolicy,
         confirmPassword: z.string().min(1, 'Please confirm your password'),
     })
     .refine((d) => d.newPassword === d.confirmPassword, {

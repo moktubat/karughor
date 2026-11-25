@@ -6,6 +6,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { FaUser, FaEnvelope, FaLock, FaStore, FaPhone, FaCamera, FaSpinner } from 'react-icons/fa';
 import { adminAuthHeaders } from '@/lib/adminAuth';
 import api from '@/lib/api';
+import { passwordRules } from '@/lib/validation/password';
 import { useToast } from '@/providers/ToastProvider';
 
 interface ProfileFormValues {
@@ -347,10 +348,7 @@ const AdminProfile = () => {
                                         <label className="text-base font-medium text-[#0B0F0E]">New Password</label>
                                         <input
                                             type="password"
-                                            {...registerPassword('newPassword', {
-                                                required: 'New password is required',
-                                                minLength: { value: 8, message: 'Minimum 8 characters' },
-                                            })}
+                                            {...registerPassword('newPassword', passwordRules)}
                                             className="px-4 py-3 border border-[#E4E9EE] rounded-lg text-base focus:outline-none focus:border-[#C85A3A] focus:ring-2 focus:ring-[#C85A3A]/20"
                                         />
                                         {passwordErrors.newPassword && <span className="text-sm text-red-500">{passwordErrors.newPassword.message}</span>}

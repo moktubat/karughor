@@ -8,6 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { FaEye, FaEyeSlash } from 'react-icons/fa';
 import { authService } from '@/lib/authService';
+import { passwordSchema } from '@/lib/validation/password';
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
@@ -23,13 +24,7 @@ const registerSchema = z
             .email('Invalid email address')
             .optional()
             .or(z.literal('')),
-        password: z
-            .string()
-            .min(8, 'Password must be at least 8 characters')
-            .regex(
-                /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/,
-                'Must contain uppercase, lowercase, and a number'
-            ),
+        password: passwordSchema,
         confirmPassword: z.string().min(1, 'Please confirm your password'),
     })
     .refine((d) => d.password === d.confirmPassword, {

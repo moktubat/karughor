@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form';
 import { FaPhone, FaCheckCircle, FaSpinner, FaLock, FaEnvelope } from 'react-icons/fa';
 import { MdKeyboardArrowRight } from 'react-icons/md';
 import api from '@/lib/api';
+import { PASSWORD_HINT, passwordRules } from '@/lib/validation/password';
 import { useToast } from '@/providers/ToastProvider';
 
 type Step = 'phone' | 'otp' | 'done';
@@ -205,11 +206,8 @@ const ForgotPassword = () => {
                                 </label>
                                 <input
                                     type="password"
-                                    placeholder="Minimum 6 characters"
-                                    {...rReset('newPassword', {
-                                        required: 'New password is required',
-                                        minLength: { value: 6, message: 'Minimum 6 characters' },
-                                    })}
+                                    placeholder={PASSWORD_HINT}
+                                    {...rReset('newPassword', passwordRules)}
                                     className={inputCls}
                                 />
                                 {eReset.newPassword && (
