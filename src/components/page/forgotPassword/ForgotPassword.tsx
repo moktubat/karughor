@@ -9,6 +9,7 @@ import { MdKeyboardArrowRight } from 'react-icons/md';
 import api from '@/lib/api';
 import { PASSWORD_HINT, passwordRules } from '@/lib/validation/password';
 import { useToast } from '@/providers/ToastProvider';
+import { getApiErrorMessage } from '@/lib/apiError';
 
 type Step = 'phone' | 'otp' | 'done';
 type PhoneForm = { phone: string };
@@ -50,8 +51,7 @@ const ForgotPassword = () => {
             showSuccess('Request received. Check your email for the code.');
         } catch (err: any) {
             const message =
-                err.response?.data?.error?.message ||
-                'Something went wrong. Please try again.';
+                getApiErrorMessage(err, 'Something went wrong. Please try again.');
 
             setError(message);
 
@@ -77,8 +77,7 @@ const ForgotPassword = () => {
             showSuccess('Password reset successfully!');
         } catch (err: any) {
             const message =
-                err.response?.data?.error?.message ||
-                'Invalid or expired OTP. Please try again.';
+                getApiErrorMessage(err, 'Invalid or expired OTP. Please try again.');
             setError(message);
 
             showError(message);

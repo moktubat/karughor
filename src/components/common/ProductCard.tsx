@@ -11,6 +11,7 @@ import { useCartStore } from '@/store/cartStore';
 import { useToast } from '@/providers/ToastProvider';
 import { useAuthStore } from '@/store/authStore';
 import api from '@/lib/api';
+import { getApiErrorMessage } from '@/lib/apiError';
 
 interface ProductCardProps {
     id: string;
@@ -69,7 +70,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                     await api.post(`/users/wishlist/${id}`, {}, { withCredentials: true });
                 }
             } catch (err: any) {
-                const msg = err?.response?.data?.message || '';
+                const msg = getApiErrorMessage(err, '');
                 if (!msg.includes('already')) {
                     showError('Could not update wishlist');
                 }

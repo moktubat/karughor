@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { FaEye, FaEyeSlash, FaShieldAlt } from 'react-icons/fa';
 import { authService, type AdminLoginData } from '@/lib/authService';
 import { useRouter } from 'next/navigation';
+import { getApiErrorMessage } from '@/lib/apiError';
 
 const AdminLogin = () => {
     const [showPassword, setShowPassword] = useState(false);
@@ -28,7 +29,7 @@ const AdminLogin = () => {
                 throw new Error('Login failed');
             }
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Login failed. Please try again.');
+            setError(getApiErrorMessage(err, 'Login failed. Please try again.'));
         } finally {
             setLoading(false);
         }

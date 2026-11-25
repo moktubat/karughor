@@ -9,6 +9,7 @@ import { z } from 'zod';
 import { FaEye, FaEyeSlash } from 'react-icons/fa';
 import { authService } from '@/lib/authService';
 import { passwordSchema } from '@/lib/validation/password';
+import { getApiErrorMessage } from '@/lib/apiError';
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
@@ -68,7 +69,7 @@ const Register = () => {
             await authService.register(data);
             router.push('/profile');
         } catch (err: any) {
-            setServerError(err.response?.data?.message || 'Registration failed');
+            setServerError(getApiErrorMessage(err, 'Registration failed'));
         }
     };
 

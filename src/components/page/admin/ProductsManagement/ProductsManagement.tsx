@@ -13,6 +13,7 @@ import {
 import { MdClose } from 'react-icons/md';
 import { useToast } from '@/providers/ToastProvider';
 import { useScrollLock } from '@/hooks/useScrollLock';
+import { getApiErrorMessage } from '@/lib/apiError';
 
 interface Product {
     _id: string;
@@ -84,9 +85,7 @@ const ProductsManagement = () => {
         },
         onError: (err: any) => {
             showError(
-                err.response?.data?.error?.message ||
-                err.response?.data?.message ||
-                'Failed to save product.'
+                getApiErrorMessage(err, 'Failed to save product.')
             );
         },
 
@@ -104,9 +103,7 @@ const ProductsManagement = () => {
         },
         onError: (err: any) => {
             showError(
-                err.response?.data?.error?.message ||
-                err.response?.data?.message ||
-                'Failed to update product.'
+                getApiErrorMessage(err, 'Failed to update product.')
             );
         },
     });

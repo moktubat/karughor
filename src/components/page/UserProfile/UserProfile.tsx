@@ -23,6 +23,7 @@ import { ProductCard } from '@/components/common/ProductCard';
 import { useToast } from '@/providers/ToastProvider';
 import { useLikedProducts } from '@/hooks/useLikedProducts';
 import { useScrollLock } from '@/hooks/useScrollLock';
+import { getApiErrorMessage } from '@/lib/apiError';
 
 // ─── Schemas ──────────────────────────────────────────────────────────────────
 
@@ -162,7 +163,7 @@ const UserProfile = () => {
             showSuccess('Profile updated successfully!');
         },
         onError: (error: any) => {
-            showError(error.response?.data?.message || 'Failed to update profile');
+            showError(getApiErrorMessage(error, 'Failed to update profile'));
         },
     });
 
@@ -182,9 +183,7 @@ const UserProfile = () => {
         },
         onError: (err: any) => {
             showError(
-                err.response?.data?.error?.message ||
-                err.response?.data?.message ||
-                'Failed to cancel order.'
+                getApiErrorMessage(err, 'Failed to cancel order.')
             );
             setCancelConfirmId(null);
         },
@@ -243,7 +242,7 @@ const UserProfile = () => {
             showSuccess('Password changed successfully!');
             resetPassword();
         } catch (error: any) {
-            showError(error.response?.data?.error?.message || 'Failed to change password');
+            showError(getApiErrorMessage(error, 'Failed to change password'));
         }
     };
 
@@ -443,7 +442,7 @@ const UserProfile = () => {
                                         <FaBox className="w-16 h-16 mx-auto mb-4 text-[#E4E9EE]" />
                                         <p className="font-semibold text-red-500">Could not load orders</p>
                                         <p className="text-sm mt-1">
-                                            {(ordersError as any)?.response?.data?.error?.message || 'Please try again.'}
+                                            {getApiErrorMessage(ordersError, 'Please try again.')}
                                         </p>
                                         <button
                                             onClick={() => refetchOrders()}

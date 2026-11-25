@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { FaEye, FaEyeSlash } from 'react-icons/fa';
 import { authService } from '@/lib/authService';
 import { useAuthStore } from '@/store/authStore';
+import { getApiErrorMessage } from '@/lib/apiError';
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
@@ -57,7 +58,7 @@ const Login = () => {
             }
         } catch (err: any) {
             setServerError(
-                err.response?.data?.message || 'Login failed. Please try again.'
+                getApiErrorMessage(err, 'Login failed. Please try again.')
             );
         }
     };

@@ -177,3 +177,15 @@ test('password policy: a weak password is rejected before it is sent', async ({ 
     await expect(page.getByText('Must contain uppercase, lowercase, and a number')).toBeVisible();
     expect(registerCalls).toBe(0);
 });
+
+test('server errors reach the user (MED-13): wrong login password shows the API message', async ({ page, api }) => {
+    const phone = nextPhone();
+    const reg = await api.post('auth/register', { data: { fullName: 'Error Reader', phone, password: 'SmokePass1', confirmPassword: 'SmokePass1' } });
+    expect(reg.status()).toBe(201);
+    await page.goto('/login');
+    await page.getByPlaceholder('Enter your phone number').fill(phone);
+    await page.getByPlaceholder('Enter your password').fill('WrongPass1');
+    await page.getByRole('button', { name: 'Login', exact: true }).click();
+    // Before MED-13 this page read the wrong field and always showed its fallback.
+    await expect(page.getByText('Invalid credentials')).toBeVisible();
+});

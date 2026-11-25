@@ -8,6 +8,7 @@ import { adminAuthHeaders } from '@/lib/adminAuth';
 import api from '@/lib/api';
 import { passwordRules } from '@/lib/validation/password';
 import { useToast } from '@/providers/ToastProvider';
+import { getApiErrorMessage } from '@/lib/apiError';
 
 interface ProfileFormValues {
     fullName: string;
@@ -77,7 +78,7 @@ const AdminProfile = () => {
             showSuccess('Profile updated successfully!');
         },
         onError: (err: any) => {
-            showError(err.response?.data?.error?.message || 'Failed to update profile');
+            showError(getApiErrorMessage(err, 'Failed to update profile'));
         },
     });
 
@@ -119,7 +120,7 @@ const AdminProfile = () => {
             showSuccess('Store info updated successfully!');
         },
         onError: (err: any) => {
-            showError(err.response?.data?.error?.message || 'Failed to update store info');
+            showError(getApiErrorMessage(err, 'Failed to update store info'));
         },
     });
 
@@ -149,7 +150,7 @@ const AdminProfile = () => {
             showSuccess('Password changed successfully!');
         },
         onError: (err: any) => {
-            showError(err.response?.data?.error?.message || 'Failed to change password');
+            showError(getApiErrorMessage(err, 'Failed to change password'));
         },
     });
 

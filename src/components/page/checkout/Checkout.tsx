@@ -19,6 +19,7 @@ import { useCartStore } from '@/store/cartStore';
 import { useAuthStore } from '@/store/authStore';
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
+import { getApiErrorMessage } from '@/lib/apiError';
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
@@ -138,9 +139,7 @@ const Checkout = () => {
             router.push(`/order-success?orderNumber=${orderNumber}`);
         } catch (err: any) {
             setServerError(
-                err.response?.data?.error?.message ||
-                err.response?.data?.message ||
-                'Failed to place order. Please try again.'
+                getApiErrorMessage(err, 'Failed to place order. Please try again.')
             );
         }
     };

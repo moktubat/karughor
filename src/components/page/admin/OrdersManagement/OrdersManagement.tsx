@@ -9,6 +9,7 @@ import {
 import api from '@/lib/api';
 import { useToast } from '@/providers/ToastProvider';
 import { useScrollLock } from '@/hooks/useScrollLock';
+import { getApiErrorMessage } from '@/lib/apiError';
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
@@ -111,8 +112,8 @@ const OrdersManagement = () => {
             showSuccess(`Order moved to ${formatStatus(variables.status)}`);
         },
 
-        onError: () => {
-            showError('Failed to update order status');
+        onError: (err) => {
+            showError(getApiErrorMessage(err, 'Failed to update order status'));
         },
 
         onSettled: () => {

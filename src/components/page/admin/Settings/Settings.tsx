@@ -5,6 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { FaSave, FaSpinner } from 'react-icons/fa';
 import api from '@/lib/api';
 import { useToast } from '@/providers/ToastProvider';
+import { getApiErrorMessage } from '@/lib/apiError';
 
 
 interface ISettings {
@@ -65,7 +66,7 @@ const Settings = () => {
         },
         onError: (error: any) => {
             showError(
-                error?.response?.data?.message || 'Failed to save settings!'
+                getApiErrorMessage(error, 'Failed to save settings!')
             );
         },
     });

@@ -5,8 +5,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { FaPhone, FaReceipt, FaSpinner } from 'react-icons/fa';
-import { isAxiosError } from 'axios';
 import api from '@/lib/api';
+import { getApiErrorMessage } from '@/lib/apiError';
 
 // Guest order tracking (CRIT-01b). The server needs BOTH the order number and
 // the phone used at checkout, and returns a reduced view with no personal data.
@@ -74,8 +74,7 @@ const TrackOrderForm = ({ defaultOrderNumber = '' }: { defaultOrderNumber?: stri
             const res = await api.post('/orders/track', data);
             setOrder(res.data.data.order);
         } catch (err) {
-            const message = isAxiosError(err) ? err.response?.data?.error?.message : undefined;
-            setError(message || 'Something went wrong. Please try again.');
+            setError(getApiErrorMessage(err, 'Something went wrong. Please try again.'));
         }
     };
 
