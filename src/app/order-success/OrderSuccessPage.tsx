@@ -61,6 +61,17 @@ const OrderSuccessPage = () => {
                     </div>
                 )}
 
+                {/* Track later (CRIT-01b): order number + phone, no login needed */}
+                {orderNumber && (
+                    <p className="text-sm text-[#818B9C] mb-6">
+                        Save your order number to{' '}
+                        <Link href={`/track-order?orderNumber=${encodeURIComponent(orderNumber)}`} className="text-[#C85A3A] hover:underline font-medium">
+                            track this order
+                        </Link>
+                        {' '}anytime.
+                    </p>
+                )}
+
                 {/* Info box */}
                 <div className="bg-[#FFF5F2] border border-[#C85A3A]/20 rounded-lg p-5 mb-8 text-left">
                     <p className="text-sm font-semibold text-[#0B0F0E] mb-2">
