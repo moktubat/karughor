@@ -422,7 +422,14 @@ const UserProfile = () => {
                         {/* ── Orders Tab ── */}
                         {activeTab === 'orders' && (
                             <div className="bg-white border border-[#E4E9EE] rounded-lg p-6 md:p-8">
-                                <h2 className="text-2xl font-bold text-[#0B0F0E] mb-6">My Orders</h2>
+                                <h2 className="text-2xl font-bold text-[#0B0F0E] mb-2">My Orders</h2>
+                                {/* CRIT-02: only orders placed while logged in belong to the account */}
+                                <p className="text-sm text-[#818B9C] mb-6">
+                                    Orders placed without logging in don&apos;t appear here.{' '}
+                                    <Link href="/track-order" className="text-[#C85A3A] hover:underline font-medium">
+                                        Track a guest order
+                                    </Link>
+                                </p>
 
                                 {ordersLoading ? (
                                     <div className="space-y-4">

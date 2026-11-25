@@ -115,3 +115,44 @@ test('admin: login → edit product → advance an order status', async ({ page,
     await orderRow.getByRole('button', { name: 'Confirmed' }).click();
     await expect(orderRow.getByText('Confirmed', { exact: true })).toBeVisible();
 });
+
+test('guest: track an order with order number + phone (no personal data shown)', async ({ page, api }) => {
+    const [product] = await getProducts(api);
+    const phone = nextPhone();
+    const orderNumber = await addToCartAndCheckout(page, product._id, { name: 'Tracking Guest', phone });
+
+    await page.getByRole('link', { name: 'track this order' }).click();
+    await expect(page).toHaveURL(/\/track-order\?orderNumber=/);
+    await expect(page.getByLabel('Order Number')).toHaveValue(orderNumber);
+
+    // Wrong phone: generic error, nothing about the order.
+    await page.getByLabel('Phone Number').fill('01900000000');
+    await page.getByRole('button', { name: 'Track Order' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'No order matches' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Order status' })).toHaveCount(0);
+
+    // Right phone: status and items, but none of the checkout details.
+    await page.getByLabel('Phone Number').fill(phone);
+    await page.getByRole('button', { name: 'Track Order' }).click();
+    const result = page.getByRole('region', { name: 'Order status' });
+    await expect(result).toContainText(orderNumber);
+    await expect(result).toContainText('New');
+    await expect(result).toContainText(product.name);
+    for (const secret of ['Tracking Guest', 'House 1, Road 2', 'Dhanmondi', phone]) {
+        await expect(result).not.toContainText(secret);
+    }
+});
+
+test('customer: My Orders explains that guest orders are not listed', async ({ page }) => {
+    const phone = nextPhone();
+    await page.goto('/register');
+    await page.getByPlaceholder('Enter your full name').fill('Note Reader');
+    await page.getByPlaceholder('Enter your phone number').fill(phone);
+    await page.getByPlaceholder('Enter your password').fill('SmokePass1');
+    await page.getByPlaceholder('Confirm your password').fill('SmokePass1');
+    await page.getByRole('button', { name: 'Create Account' }).click();
+    await expect(page).toHaveURL(/\/profile/);
+    await page.getByRole('button', { name: /My Orders/ }).click();
+    await expect(page.getByText("Orders placed without logging in don't appear here.")).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Track a guest order' })).toHaveAttribute('href', '/track-order');
+});
