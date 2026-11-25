@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import Image from 'next/image';
 import api from '@/lib/api';
+import { checkoutBlockReason, priceOrder } from '@/lib/pricing';
 
 
 const Cart = () => {
@@ -32,7 +33,9 @@ const Cart = () => {
 
     const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
     const deliveryCharge = DELIVERY_OPTIONS.find(o => o.value === deliveryOption)?.charge || 0;
-    const total = subtotal + deliveryCharge;
+    // HIGH-10 / HIGH-09: same rules as the server (tax on goods; COD limits).
+    const { tax, taxPercentage, total } = priceOrder({ subtotal, deliveryCharge, taxPercentage: settingsData?.taxPercentage });
+    const blockReason = checkoutBlockReason(settingsData, total);
 
     if (items.length === 0) {
         return (
@@ -153,14 +156,26 @@ const Cart = () => {
                                     <span className="text-[#818B9C]">Delivery</span>
                                     <span className="font-semibold text-[#0B0F0E]">৳{deliveryCharge}</span>
                                 </div>
+                                {tax > 0 && (
+                                    <div className="flex justify-between text-base">
+                                        <span className="text-[#818B9C]">Tax ({taxPercentage}%)</span>
+                                        <span className="font-semibold text-[#0B0F0E]">৳{tax}</span>
+                                    </div>
+                                )}
                             </div>
                             <div className="flex justify-between items-center py-4 border-t border-[#E4E9EE] mb-6">
                                 <span className="text-xl font-semibold text-[#0B0F0E]">Total</span>
                                 <span className="text-2xl font-bold text-[#C85A3A]">৳{total}</span>
                             </div>
+                            {blockReason && (
+                                <div role="alert" className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
+                                    {blockReason}
+                                </div>
+                            )}
                             <button
                                 onClick={() => router.push(`/checkout?delivery=${deliveryOption}`)}
-                                className="w-full px-8 py-4 bg-[#C85A3A] text-white rounded-lg text-lg font-semibold transition-all hover:bg-[#A84830] hover:-translate-y-0.5 hover:shadow-lg"
+                                disabled={!!blockReason}
+                                className="w-full px-8 py-4 bg-[#C85A3A] text-white rounded-lg text-lg font-semibold transition-all hover:bg-[#A84830] hover:-translate-y-0.5 hover:shadow-lg disabled:opacity-60 disabled:cursor-not-allowed disabled:translate-y-0"
                             >
                                 Proceed to Checkout
                             </button>

@@ -510,6 +510,9 @@ const UserProfile = () => {
                                                             <div>
                                                                 <p className="text-xs text-[#818B9C] mb-0.5">Total</p>
                                                                 <p className="text-base font-bold text-[#C85A3A]">৳{order.total}</p>
+                                                                {order.tax > 0 && (
+                                                                    <p className="text-xs text-[#818B9C]">incl. ৳{order.tax} tax</p>
+                                                                )}
                                                             </div>
                                                             <div>
                                                                 <p className="text-xs text-[#818B9C] mb-0.5">Items</p>

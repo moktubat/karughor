@@ -36,6 +36,7 @@ type TrackedOrder = {
     items: { productName: string; quantity: number; price: number; subtotal: number }[];
     subtotal: number;
     deliveryCharge: number;
+    tax?: number;
     discount: number;
     total: number;
     paymentMethod: string;
@@ -145,6 +146,9 @@ const TrackOrderForm = ({ defaultOrderNumber = '' }: { defaultOrderNumber?: stri
                     <div className="border-t border-[#E4E9EE] pt-3 space-y-1 text-sm">
                         <div className="flex justify-between text-[#818B9C]"><span>Subtotal</span><span>৳{order.subtotal}</span></div>
                         <div className="flex justify-between text-[#818B9C]"><span>Delivery</span><span>৳{order.deliveryCharge}</span></div>
+                        {!!order.tax && (
+                            <div className="flex justify-between text-[#818B9C]"><span>Tax</span><span>৳{order.tax}</span></div>
+                        )}
                         {order.discount > 0 && (
                             <div className="flex justify-between text-[#818B9C]"><span>Discount</span><span>−৳{order.discount}</span></div>
                         )}
