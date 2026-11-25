@@ -42,10 +42,16 @@ export async function getProducts(api: APIRequestContext) {
     return (await res.json()).data.products as { _id: string; name: string; price: number; stock: number }[];
 }
 
+// The e2e backend runs the REAL rate limiters: all logins and registrations
+// share 10 attempts / 15 min per IP, and every test runs from one IP. Log the
+// admin in through the API once per run and reuse the token.
+let cachedAdminToken: string | undefined;
 export async function adminToken(api: APIRequestContext) {
+    if (cachedAdminToken) return cachedAdminToken;
     const res = await api.post('auth/admin/login', { data: E2E_ADMIN });
-    expect(res.ok()).toBeTruthy();
-    return (await res.json()).data.token as string;
+    expect(res.ok(), `admin login ${res.status()}`).toBeTruthy();
+    cachedAdminToken = (await res.json()).data.token as string;
+    return cachedAdminToken;
 }
 
 let phoneSeq = Date.now() % 100_000_000;
