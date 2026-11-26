@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { categoryService } from '@/lib/categoryService';
@@ -25,6 +25,7 @@ interface Product {
     description: string;
     images: string[];
     isActive: boolean;
+    lowStockThreshold?: number;
 }
 
 interface ProductForm {
@@ -38,9 +39,29 @@ interface ProductForm {
 
 const EMPTY_FORM: ProductForm = { name: '', category: '', price: '', originalPrice: '', stock: '', description: '' };
 
+const PAGE_SIZE = 20;
+
+type StatusFilter = 'all' | 'active' | 'hidden';
+
+const STATUS_OPTIONS: { value: StatusFilter; label: string }[] = [
+    { value: 'all', label: 'All' },
+    { value: 'active', label: 'Active' },
+    { value: 'hidden', label: 'Hidden' },
+];
+
+interface AdminProductsPage {
+    products: Product[];
+    pagination: { page: number; limit: number; total: number; pages: number };
+    counts: Record<StatusFilter, number>;
+}
+
+/** Same rule as the server: at or below the product's own threshold (default 10). */
+const isLow = (p: Product) => p.stock <= (p.lowStockThreshold ?? 10);
+
 
 const ProductsManagement = () => {
     const queryClient = useQueryClient();
+    const [searchInput, setSearchInput] = useState('');
     const [searchQuery, setSearchQuery] = useState('');
     const [showAddModal, setShowAddModal] = useState(false);
     const [showEditModal, setShowEditModal] = useState(false);
@@ -55,14 +76,69 @@ const ProductsManagement = () => {
     const [deleteId, setDeleteId] = useState<string | null>(null);
     useScrollLock(showAddModal || showEditModal || !!deleteId);
 
-    const { data, isLoading } = useQuery({
-        queryKey: ['admin-products'],
+    // ── admin product list: hidden products included, server-side search and
+    //    pagination (HIGH-12). Every query lives under the 'admin-products'
+    //    prefix so one invalidation refreshes the list, counts and alerts.
+    const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+    const [page, setPage] = useState(1);
+    const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
+        queryKey: ['admin-products', 'list', statusFilter, searchQuery, page],
         queryFn: async () => {
-            const res = await api.get('/products?limit=200');
-            return res.data.data.products as Product[];
+            const params: Record<string, string> = { page: String(page), limit: String(PAGE_SIZE), status: statusFilter };
+            if (searchQuery) params.search = searchQuery;
+            const res = await api.get('/products/admin/all', { params });
+            return res.data.data as AdminProductsPage;
+        },
+        placeholderData: (prev) => prev,
+        retry: 1,
+    });
+    const products = data?.products || [];
+    const totalPages = data?.pagination?.pages || 1;
+    const counts = data?.counts;
+
+    // If a delete, hide/show, search or filter leaves fewer pages than the one
+    // shown (e.g. the only product on page 2 was deleted), move to the last
+    // page that exists instead of stranding the admin on an empty page.
+    // Adjusted during render (React's "adjust state when data changes"
+    // pattern), not in an effect; the condition is false right after.
+    const lastPage = data ? Math.max(1, data.pagination?.pages ?? 1) : page;
+    if (page > lastPage) setPage(lastPage);
+
+    // Low-stock and out-of-stock alerts: every visible product at or below its
+    // own threshold, whatever page or filter is shown (HIGH-08 endpoint).
+    const { data: lowStockAll } = useQuery({
+        queryKey: ['admin-products', 'low-stock'],
+        queryFn: async () => {
+            const res = await api.get('/products/admin/low-stock');
+            return (res.data.data.products as Product[]).filter(p => p.isActive);
         },
     });
-    const products = data || [];
+
+    const handleSearchChange = (val: string) => {
+        setSearchInput(val);
+        if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+        searchTimerRef.current = setTimeout(() => {
+            setSearchQuery(val.trim());
+            setPage(1);
+        }, 400);
+    };
+
+    useEffect(() => () => { if (searchTimerRef.current) clearTimeout(searchTimerRef.current); }, []);
+
+    /** Applies an optimistic change to every cached list page; returns a snapshot to roll back to. */
+    const patchListPages = async (change: (list: Product[]) => Product[]) => {
+        await queryClient.cancelQueries({ queryKey: ['admin-products', 'list'] });
+        const snapshot = queryClient.getQueriesData<AdminProductsPage>({ queryKey: ['admin-products', 'list'] });
+        queryClient.setQueriesData<AdminProductsPage>({ queryKey: ['admin-products', 'list'] }, old =>
+            old ? { ...old, products: change(old.products) } : old
+        );
+        return { snapshot };
+    };
+    const rollback = (context?: { snapshot: [readonly unknown[], AdminProductsPage | undefined][] }) => {
+        context?.snapshot.forEach(([key, value]) => queryClient.setQueryData(key, value));
+    };
 
     const { data: apiCategories } = useQuery({
         queryKey: ['categories'],
@@ -113,28 +189,19 @@ const ProductsManagement = () => {
             await api.delete(`/products/${id}`);
         },
 
-        onMutate: async (id: string) => {
-            await queryClient.cancelQueries({ queryKey: ['admin-products'] });
-
-            const previousProducts = queryClient.getQueryData<Product[]>(['admin-products']);
-
-            queryClient.setQueryData<Product[]>(['admin-products'], (old = []) =>
-                old.filter(product => product._id !== id)
-            );
-
-            return { previousProducts };
-        },
+        onMutate: (id: string) => patchListPages(list => list.filter(product => product._id !== id)),
 
         onError: (err, id, context) => {
-            if (context?.previousProducts) {
-                queryClient.setQueryData(['admin-products'], context.previousProducts);
-            }
+            rollback(context);
             showError('Failed to delete product.');
         },
 
         onSuccess: () => {
             showSuccess('Product deleted successfully!');
         },
+
+        // Refresh counts, pagination and alerts from the server.
+        onSettled: () => queryClient.invalidateQueries({ queryKey: ['admin-products'] }),
     });
 
     const toggleMutation = useMutation({
@@ -143,32 +210,25 @@ const ProductsManagement = () => {
             return res.data;
         },
 
-        onMutate: async (id: string) => {
-            await queryClient.cancelQueries({ queryKey: ['admin-products'] });
-
-            const previousProducts = queryClient.getQueryData<Product[]>(['admin-products']);
-
-            queryClient.setQueryData<Product[]>(['admin-products'], (old = []) =>
-                old.map(product =>
-                    product._id === id
-                        ? { ...product, isActive: !product.isActive }
-                        : product
-                )
-            );
-
-            return { previousProducts };
-        },
+        onMutate: (id: string) => patchListPages(list =>
+            list.map(product =>
+                product._id === id
+                    ? { ...product, isActive: !product.isActive }
+                    : product
+            )
+        ),
 
         onError: (err, id, context) => {
-            if (context?.previousProducts) {
-                queryClient.setQueryData(['admin-products'], context.previousProducts);
-            }
+            rollback(context);
             showError('Failed to update product status.');
         },
 
         onSuccess: () => {
             showSuccess('Product status updated successfully!');
         },
+
+        // The Active / Hidden counts and the filtered list change with a toggle.
+        onSettled: () => queryClient.invalidateQueries({ queryKey: ['admin-products'] }),
     });
 
     const addFiles = useCallback((files: FileList | File[]) => {
@@ -230,12 +290,8 @@ const ProductsManagement = () => {
         }
     };
 
-    const filteredProducts = products.filter(p =>
-        p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.category.toLowerCase().includes(searchQuery.toLowerCase())
-    );
-    const lowStockProducts = products.filter(p => p.stock > 0 && p.stock <= 10);
-    const outOfStockProducts = products.filter(p => p.stock === 0);
+    const lowStockProducts = (lowStockAll || []).filter(p => p.stock > 0);
+    const outOfStockProducts = (lowStockAll || []).filter(p => p.stock === 0);
     const isSaving = createMutation.isPending || updateMutation.isPending;
     const totalImagesSelected = existingImages.length + imageFiles.length;
 
@@ -286,14 +342,39 @@ const ProductsManagement = () => {
                     )}
                 </div>
 
+                {/* Status Tabs */}
+                <div className="bg-white border border-[#E4E9EE] rounded-lg p-2 mb-6 overflow-x-auto">
+                    <div className="flex gap-2 min-w-max">
+                        {STATUS_OPTIONS.map((opt) => (
+                            <button
+                                key={opt.value}
+                                onClick={() => { setStatusFilter(opt.value); setPage(1); }}
+                                className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all whitespace-nowrap ${statusFilter === opt.value
+                                    ? 'bg-[#C85A3A] text-white'
+                                    : 'text-[#818B9C] hover:bg-[#F7F7F7]'
+                                    }`}
+                            >
+                                {opt.label}
+                                <span className={`ml-2 px-2 py-0.5 rounded-full text-xs ${statusFilter === opt.value
+                                    ? 'bg-white/20 text-white'
+                                    : 'bg-[#F7F7F7] text-[#818B9C]'
+                                    }`}>
+                                    {counts?.[opt.value] ?? 0}
+                                </span>
+                            </button>
+                        ))}
+                    </div>
+                </div>
+
                 <div className="bg-white border border-[#E4E9EE] rounded-lg p-4 mb-6">
                     <div className="relative">
                         <FaSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-[#818B9C]" />
                         <input
                             type="text"
                             placeholder="Search products..."
-                            value={searchQuery}
-                            onChange={e => setSearchQuery(e.target.value)}
+                            value={searchInput}
+                            maxLength={100}
+                            onChange={e => handleSearchChange(e.target.value)}
                             className="w-full pl-12 pr-4 py-3 border border-[#E4E9EE] rounded-lg focus:outline-none focus:border-[#C85A3A] focus:ring-2 focus:ring-[#C85A3A]/20"
                         />
                     </div>
@@ -303,6 +384,18 @@ const ProductsManagement = () => {
                     {isLoading ? (
                         <div className="flex items-center justify-center py-20 gap-3 text-[#818B9C]">
                             <FaSpinner className="animate-spin w-5 h-5" /> Loading products...
+                        </div>
+                    ) : isError ? (
+                        // A failed request must not read as an empty catalogue.
+                        <div role="alert" className="text-center py-12 text-[#818B9C]">
+                            <p className="mb-4">{getApiErrorMessage(error, "Couldn't load products.")}</p>
+                            <button
+                                onClick={() => refetch()}
+                                disabled={isFetching}
+                                className="px-4 py-2 border border-[#C85A3A] text-[#C85A3A] rounded-lg text-sm font-semibold hover:bg-[#C85A3A] hover:text-white transition-all disabled:opacity-40"
+                            >
+                                {isFetching ? 'Retrying...' : 'Try again'}
+                            </button>
                         </div>
                     ) : (
                         <div className="overflow-x-auto">
@@ -315,7 +408,7 @@ const ProductsManagement = () => {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {filteredProducts.map(product => (
+                                    {products.map(product => (
                                         <tr key={product._id} className="border-t border-[#E4E9EE] hover:bg-[#F7F7F7] transition-colors">
                                             <td className="py-4 px-4">
                                                 <div className="flex items-center gap-4">
@@ -336,7 +429,7 @@ const ProductsManagement = () => {
                                             <td className="py-4 px-4 text-right font-semibold text-[#C85A3A]">৳{product.price}</td>
                                             <td className="py-4 px-4">
                                                 <div className="flex justify-center">
-                                                    <span className={`px-3 py-1 rounded-full text-sm font-semibold ${product.stock === 0 ? 'bg-red-100 text-red-700' : product.stock <= 10 ? 'bg-orange-100 text-orange-700' : 'bg-green-100 text-green-700'}`}>
+                                                    <span className={`px-3 py-1 rounded-full text-sm font-semibold ${product.stock === 0 ? 'bg-red-100 text-red-700' : isLow(product) ? 'bg-orange-100 text-orange-700' : 'bg-green-100 text-green-700'}`}>
                                                         {product.stock === 0 ? 'Out of Stock' : `${product.stock} in stock`}
                                                     </span>
                                                 </div>
@@ -357,7 +450,7 @@ const ProductsManagement = () => {
                                                         ) : product.isActive ? (
                                                             <><FaEye className="w-3 h-3" /> Active</>
                                                         ) : (
-                                                            <><FaEyeSlash className="w-3 h-3" /> Inactive</>
+                                                            <><FaEyeSlash className="w-3 h-3" /> Hidden</>
                                                         )}
                                                     </button>
                                                 </div>
@@ -378,10 +471,33 @@ const ProductsManagement = () => {
                                     ))}
                                 </tbody>
                             </table>
-                            {filteredProducts.length === 0 && <div className="text-center py-12 text-[#818B9C]">No products found</div>}
+                            {products.length === 0 && <div className="text-center py-12 text-[#818B9C]">No products found</div>}
                         </div>
                     )}
                 </div>
+
+                {/* Pagination */}
+                {!isError && totalPages > 1 && (
+                    <div className="flex justify-center gap-2 mt-6">
+                        <button
+                            onClick={() => setPage((p) => Math.max(1, p - 1))}
+                            disabled={page === 1}
+                            className="px-4 py-2 border border-[#C85A3A] text-[#C85A3A] rounded-lg text-sm font-semibold hover:bg-[#C85A3A] hover:text-white transition-all disabled:opacity-40"
+                        >
+                            ← Prev
+                        </button>
+                        <span className="px-4 py-2 text-sm text-[#818B9C]">
+                            Page {page} of {totalPages}
+                        </span>
+                        <button
+                            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                            disabled={page === totalPages}
+                            className="px-4 py-2 border border-[#C85A3A] text-[#C85A3A] rounded-lg text-sm font-semibold hover:bg-[#C85A3A] hover:text-white transition-all disabled:opacity-40"
+                        >
+                            Next →
+                        </button>
+                    </div>
+                )}
 
                 {/* Add / Edit Modal */}
                 {(showAddModal || showEditModal) && (

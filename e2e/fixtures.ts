@@ -1,4 +1,4 @@
-import { test as base, expect, request as pwRequest, type APIRequestContext } from '@playwright/test';
+import { test as base, expect, request as pwRequest, type APIRequestContext, type Page } from '@playwright/test';
 
 export const API_URL = 'http://localhost:5055/api';
 // Synthetic credentials seeded by karughor-backend/scripts/e2e-server.ts (in-memory DB only).
@@ -10,21 +10,26 @@ const PIXEL = Buffer.from(
     'base64',
 );
 
+/** Blocks every non-local request (images get a 1x1 PNG). Use it on any page a test opens itself. */
+export async function blockExternalRequests(page: Page) {
+    await page.route('**/*', (route) => {
+        const url = new URL(route.request().url());
+        // Next's image optimizer would fetch the (fake) Cloudinary URL server-side.
+        if (url.pathname.startsWith('/_next/image')) {
+            return route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL });
+        }
+        if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') return route.continue();
+        // Nothing leaves the machine during a smoke run.
+        if (route.request().resourceType() === 'image') {
+            return route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL });
+        }
+        return route.abort();
+    });
+}
+
 export const test = base.extend<{ api: APIRequestContext }>({
     page: async ({ page }, provide) => {
-        await page.route('**/*', (route) => {
-            const url = new URL(route.request().url());
-            // Next's image optimizer would fetch the (fake) Cloudinary URL server-side.
-            if (url.pathname.startsWith('/_next/image')) {
-                return route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL });
-            }
-            if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') return route.continue();
-            // Nothing leaves the machine during a smoke run.
-            if (route.request().resourceType() === 'image') {
-                return route.fulfill({ status: 200, contentType: 'image/png', body: PIXEL });
-            }
-            return route.abort();
-        });
+        await blockExternalRequests(page);
         await provide(page);
     },
     api: async ({}, provide) => {
@@ -52,6 +57,17 @@ export async function adminToken(api: APIRequestContext) {
     expect(res.ok(), `admin login ${res.status()}`).toBeTruthy();
     cachedAdminToken = (await res.json()).data.token as string;
     return cachedAdminToken;
+}
+
+/**
+ * Opens the admin area with the run's single cached admin token, stored the
+ * way authService.adminLogin stores it, instead of logging in through the UI.
+ * The admin layout still verifies the token with GET /auth/admin/me. The UI
+ * login itself stays covered by the smoke test.
+ */
+export async function asAdmin(page: Page, api: APIRequestContext) {
+    const token = await adminToken(api);
+    await page.addInitScript((t) => window.localStorage.setItem('admin_token', t), token);
 }
 
 let phoneSeq = Date.now() % 100_000_000;

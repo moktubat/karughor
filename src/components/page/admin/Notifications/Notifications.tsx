@@ -50,9 +50,11 @@ const Notifications = () => {
     const { data: lowStockData, isLoading: stockLoading } = useQuery({
         queryKey: ['admin-notifications-stock'],
         queryFn: async () => {
-            const res = await api.get('/products?limit=200');
+            // Every visible product at or below its own threshold (HIGH-08/HIGH-12),
+            // instead of the first 200 public products and a hard-coded 10.
+            const res = await api.get('/products/admin/low-stock');
             const products = res.data.data.products as any[];
-            return products.filter((p: any) => p.stock <= 10);
+            return products.filter((p: any) => p.isActive);
         },
         staleTime: 2 * 60_000,
     });
