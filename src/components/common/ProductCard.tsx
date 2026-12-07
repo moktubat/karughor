@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { FaRegHeart, FaRegStar } from 'react-icons/fa';
+import { FaRegHeart, FaStar } from 'react-icons/fa';
 import { FaCartPlus, FaHeart } from 'react-icons/fa6';
 import Image from 'next/image';
 import { MdOutlineRemoveRedEye } from 'react-icons/md';
@@ -12,6 +12,7 @@ import { useToast } from '@/providers/ToastProvider';
 import { useAuthStore } from '@/store/authStore';
 import api from '@/lib/api';
 import { getApiErrorMessage } from '@/lib/apiError';
+import { cn } from '@/components/ui';
 
 interface ProductCardProps {
     id: string;
@@ -26,6 +27,11 @@ interface ProductCardProps {
     onToggleLike?: (id: string, e: React.MouseEvent) => void;
     stock?: number;
 }
+
+const roundBtn =
+    'flex h-10 w-10 items-center justify-center rounded-full bg-surface/95 text-ink-soft shadow-raised ring-1 ring-line ' +
+    'transition-[color,transform,background-color] duration-150 ease-out-soft hover:text-brand hover:scale-105 ' +
+    'disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100';
 
 export const ProductCard: React.FC<ProductCardProps> = ({
     id,
@@ -55,6 +61,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             ? `${Math.round(((numericOriginalPrice - numericPrice) / numericOriginalPrice) * 100)}% Off`
             : undefined
     );
+    const outOfStock = stock === 0;
 
     const handleLikeClick = async (e: React.MouseEvent) => {
         e.preventDefault();
@@ -116,88 +123,79 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     };
 
     return (
-        <Link
-            href={`/products/${id}`}
-            className="relative cursor-pointer border border-[#E4E9EE] rounded-lg overflow-hidden bg-white flex flex-col h-full transition-transform hover:-translate-y-1"
-        >
-            <div className="relative bg-[#F6F6F6] w-full aspect-square group overflow-hidden">
-
-                {stock === 0 && (
-                    <span className="absolute top-2 right-2 bg-gray-800 text-white text-xs px-2 py-1 rounded z-20">
-                        Out of stock
-                    </span>
-                )}
-
-                {displayDiscount && (
-                    <div className="absolute top-4 left-0 bg-red-600 text-white px-3 py-1.5 rounded-r-lg text-sm font-semibold z-10">
-                        {displayDiscount}
-                    </div>
-                )}
-
+        <article className="group relative flex h-full flex-col overflow-hidden rounded-card border border-line bg-surface shadow-card transition-[box-shadow,border-color,transform] duration-200 ease-out-soft hover:-translate-y-0.5 hover:border-line-strong hover:shadow-raised">
+            <div className="relative aspect-square w-full overflow-hidden bg-canvas">
                 <Image
                     src={image}
                     alt={name}
                     fill
-                    className="object-cover"
+                    sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                    className={cn('object-cover transition-transform duration-500 ease-out-soft group-hover:scale-[1.03]', outOfStock && 'opacity-70')}
                 />
 
-                <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-all duration-300 rounded-lg">
-                    <div className="flex justify-end p-3">
-                        <button
-                            onClick={handleLikeClick}
-                            className={`w-12 h-12 bg-white rounded-full flex items-center justify-center shadow-md hover:scale-110 transition-transform ${isLiked ? 'text-[#C85A3A]' : 'text-[#818B9C]'
-                                }`}
-                            aria-label={isLiked ? 'Remove from wishlist' : 'Add to wishlist'}
-                        >
-                            {isLiked ? <FaHeart /> : <FaRegHeart />}
-                        </button>
-                    </div>
+                <div className="pointer-events-none absolute left-2.5 top-2.5 z-10 flex flex-col items-start gap-1.5">
+                    {displayDiscount && (
+                        <span className="rounded-full bg-red-600 px-2.5 py-1 text-xs font-semibold text-white shadow-card">{displayDiscount}</span>
+                    )}
+                    {outOfStock && (
+                        <span className="rounded-full bg-ink/85 px-2.5 py-1 text-xs font-semibold text-white">Out of stock</span>
+                    )}
+                </div>
 
-                    <div className="absolute bottom-3 left-0 right-0 flex justify-center gap-3">
-                        <button
-                            onClick={handleCartClick}
-                            disabled={stock === 0}
-                            className={`w-12 h-12 bg-white rounded-full flex items-center justify-center shadow-md hover:scale-110 transition-transform text-[#818B9C] hover:text-[#C85A3A] ${stock === 0 ? 'opacity-40 cursor-not-allowed' : ''
-                                }`}
-                            aria-label="Add to cart"
-                        >
-                            <FaCartPlus />
-                        </button>
-
-                        <button
-                            onClick={handleViewClick}
-                            className="w-12 h-12 bg-white rounded-full flex items-center justify-center shadow-md hover:scale-110 transition-transform text-[#818B9C] hover:text-[#C85A3A]"
-                            aria-label="View product"
-                        >
-                            <MdOutlineRemoveRedEye />
-                        </button>
-                    </div>
+                {/* Actions sit above the stretched link. Always visible on touch; on hover/focus with a mouse. */}
+                <div className="absolute right-2.5 top-2.5 z-20">
+                    <button
+                        type="button"
+                        onClick={handleLikeClick}
+                        className={cn(roundBtn, isLiked && 'text-brand')}
+                        aria-label={isLiked ? 'Remove from wishlist' : 'Add to wishlist'}
+                        aria-pressed={isLiked}
+                    >
+                        {isLiked ? <FaHeart className="h-4 w-4" /> : <FaRegHeart className="h-4 w-4" />}
+                    </button>
+                </div>
+                <div className="absolute bottom-2.5 right-2.5 z-20 flex gap-2 transition-opacity duration-200 ease-out-soft md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+                    <button
+                        type="button"
+                        onClick={handleViewClick}
+                        className={cn(roundBtn, 'hidden md:flex')}
+                        aria-label="View product"
+                    >
+                        <MdOutlineRemoveRedEye className="h-4 w-4" />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={handleCartClick}
+                        disabled={outOfStock}
+                        className={cn(roundBtn, 'bg-brand text-white ring-brand hover:bg-brand-strong hover:text-white')}
+                        aria-label="Add to cart"
+                    >
+                        <FaCartPlus className="h-4 w-4" />
+                    </button>
                 </div>
             </div>
 
-            <div className="flex flex-col flex-1 p-4 gap-2">
-                <p className="text-base font-semibold text-[#0B0F0E] line-clamp-2 flex-1">
-                    {name}
-                </p>
+            <div className="flex flex-1 flex-col gap-2 p-3 sm:p-4">
+                <h3 className="line-clamp-2 flex-1 text-sm sm:text-[15px] font-medium leading-snug text-ink">
+                    {/* Stretched link: the whole card opens the product. */}
+                    <Link href={`/products/${id}`} className="after:absolute after:inset-0 after:content-[''] after:rounded-card focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand focus-visible:after:ring-offset-2">
+                        {name}
+                    </Link>
+                </h3>
 
-                <div className="flex items-center justify-between mt-auto">
-                    <div className="flex items-center gap-2">
+                <div className="flex items-end justify-between gap-2">
+                    <div className="flex flex-wrap items-baseline gap-x-2">
+                        <span className="text-base font-semibold text-ink tabular-nums">{displayPrice}</span>
                         {displayOriginalPrice && (
-                            <span className="text-sm text-[#818B9C] line-through">
-                                {displayOriginalPrice}
-                            </span>
+                            <span className="text-xs text-muted line-through tabular-nums">{displayOriginalPrice}</span>
                         )}
-                        <span className="text-base font-bold text-[#C85A3A]">
-                            {displayPrice}
-                        </span>
                     </div>
-
-                    <div className="flex items-center gap-1 text-amber-400">
-                        <FaRegStar className="w-4 h-4" />
-                        <span className="text-sm text-[#818B9C]">{rating}</span>
-                    </div>
+                    <span className="flex items-center gap-1 text-xs text-muted shrink-0">
+                        <FaStar className="h-3 w-3 text-amber-400" aria-hidden />
+                        {rating}
+                    </span>
                 </div>
             </div>
-        </Link>
+        </article>
     );
 };

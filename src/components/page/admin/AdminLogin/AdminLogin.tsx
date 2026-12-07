@@ -3,13 +3,13 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
-import { FaEye, FaEyeSlash, FaShieldAlt } from 'react-icons/fa';
+import { FaShieldAlt, FaArrowLeft } from 'react-icons/fa';
 import { authService, type AdminLoginData } from '@/lib/authService';
 import { useRouter } from 'next/navigation';
 import { getApiErrorMessage } from '@/lib/apiError';
+import { Button, Field, Input, PasswordInput, Alert } from '@/components/ui';
 
 const AdminLogin = () => {
-    const [showPassword, setShowPassword] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const router = useRouter();
@@ -36,73 +36,60 @@ const AdminLogin = () => {
     };
 
     return (
-        <div className="bg-[#F7F7F7] w-full min-h-screen flex items-center justify-center py-12 px-4">
-            <div className="max-w-md w-full">
-                <div className="flex justify-center mb-8">
-                    <div className="bg-[#C85A3A] text-white px-6 py-3 rounded-full flex items-center gap-2">
+        <div className="bg-canvas w-full min-h-screen flex items-center justify-center py-12 px-4">
+            <div className="max-w-md w-full animate-page-in">
+                <div className="flex flex-col items-center mb-6 text-center">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-card bg-brand text-white shadow-raised">
                         <FaShieldAlt className="w-5 h-5" />
-                        <span className="font-semibold">Admin Access</span>
-                    </div>
+                    </span>
+                    <h1 className="mt-4 text-2xl font-semibold tracking-tight text-ink">Admin Login</h1>
+                    <p className="mt-1 text-sm text-muted">Access your Karughor admin dashboard</p>
                 </div>
 
-                <div className="bg-white border border-[#E4E9EE] rounded-lg p-8 md:p-10 shadow-lg">
-                    <h1 className="text-3xl md:text-4xl font-semibold text-[#0B0F0E] mb-2 text-center">Admin Login</h1>
-                    <p className="text-center text-[#818B9C] mb-8">Access your admin dashboard</p>
+                <div className="bg-surface border border-line rounded-dialog p-6 sm:p-8 shadow-raised">
+                    {error && <Alert tone="danger" role="alert" className="mb-5">{error}</Alert>}
 
-                    {error && (
-                        <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">{error}</div>
-                    )}
+                    <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5">
+                        <Field label="Email Address" error={errors.email?.message}>
+                            {(f) => (
+                                <Input
+                                    id={f.id}
+                                    aria-describedby={f.describedBy}
+                                    invalid={f.invalid}
+                                    type="email"
+                                    autoComplete="username"
+                                    placeholder="admin@karughor.com"
+                                    {...register('email', {
+                                        required: 'Email is required',
+                                        pattern: { value: /^\S+@\S+$/i, message: 'Invalid email address' },
+                                    })}
+                                />
+                            )}
+                        </Field>
 
-                    <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-6">
-                        <div className="flex flex-col gap-2">
-                            <label className="text-base font-medium text-[#0B0F0E]">Email Address</label>
-                            <input
-                                type="email"
-                                placeholder="admin@karughor.com"
-                                {...register('email', {
-                                    required: 'Email is required',
-                                    pattern: { value: /^\S+@\S+$/i, message: 'Invalid email address' },
-                                })}
-                                className="px-4 py-3 border border-[#E4E9EE] rounded-lg text-base transition-all duration-300 focus:outline-none focus:border-[#C85A3A] focus:ring-2 focus:ring-[#C85A3A]/20"
-                            />
-                            {errors.email && <span className="text-sm text-red-500">{errors.email.message}</span>}
-                        </div>
-
-                        <div className="flex flex-col gap-2">
-                            <label className="text-base font-medium text-[#0B0F0E]">Password</label>
-                            <div className="relative">
-                                <input
-                                    type={showPassword ? 'text' : 'password'}
+                        <Field label="Password" error={errors.password?.message}>
+                            {(f) => (
+                                <PasswordInput
+                                    id={f.id}
+                                    aria-describedby={f.describedBy}
+                                    invalid={f.invalid}
+                                    autoComplete="current-password"
                                     placeholder="Enter your password"
                                     {...register('password', { required: 'Password is required' })}
-                                    className="w-full px-4 py-3 pr-12 border border-[#E4E9EE] rounded-lg text-base transition-all duration-300 focus:outline-none focus:border-[#C85A3A] focus:ring-2 focus:ring-[#C85A3A]/20"
                                 />
-                                <button
-                                    type="button"
-                                    onClick={() => setShowPassword(p => !p)}
-                                    className="absolute right-4 top-1/2 -translate-y-1/2 text-[#818B9C] hover:text-[#C85A3A]"
-                                    aria-label="Toggle password visibility"
-                                >
-                                    {showPassword ? <FaEyeSlash /> : <FaEye />}
-                                </button>
-                            </div>
-                            {errors.password && <span className="text-sm text-red-500">{errors.password.message}</span>}
-                        </div>
+                            )}
+                        </Field>
 
-                        <button
-                            type="submit"
-                            disabled={loading}
-                            className="w-full px-8 py-4 bg-[#C85A3A] text-white rounded-lg text-lg font-semibold transition-all duration-300 hover:bg-[#A84830] hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(200,90,58,0.3)] disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                            {loading ? 'Logging in...' : 'Login to Dashboard'}
-                        </button>
+                        <Button type="submit" size="lg" fullWidth loading={loading} loadingText="Logging in..." className="mt-1">
+                            Login to Dashboard
+                        </Button>
                     </form>
+                </div>
 
-                    <div className="text-center mt-6">
-                        <Link href="/" className="text-base text-[#818B9C] hover:text-[#C85A3A] transition-colors">
-                            ← Back to Store
-                        </Link>
-                    </div>
+                <div className="text-center mt-6">
+                    <Link href="/" className="inline-flex items-center gap-2 text-sm text-muted hover:text-brand transition-colors">
+                        <FaArrowLeft className="h-3 w-3" /> Back to Store
+                    </Link>
                 </div>
             </div>
         </div>

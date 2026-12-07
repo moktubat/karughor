@@ -1,10 +1,11 @@
 'use client';
 
-import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
+import { FaArrowRight, FaBoxOpen } from 'react-icons/fa';
 import { ProductCard } from '@/components/common/ProductCard';
 import { useLikedProducts } from '../../../hooks/useLikedProducts';
 import api from '@/lib/api';
+import { LinkButton, Skeleton, EmptyState } from '@/components/ui';
 
 const NewArrivals = () => {
     const { likedProducts, toggleLike } = useLikedProducts();
@@ -21,21 +22,25 @@ const NewArrivals = () => {
     const products = data || [];
 
     return (
-        <section className="bg-[#F7F7F7] py-12">
-            <div className="max-w-300 mx-auto px-4 md:px-0">
-                <div className="flex flex-wrap justify-between items-center mb-4 gap-4">
-                    <h2 className="text-2xl font-bold text-[#0B0F0E]">New Arrivals</h2>
-                    <Link href="/products">
-                        <button className="bg-[#C85A3A] hover:bg-[#A84830] text-white font-semibold px-6 py-3 rounded-lg transition-colors cursor-pointer">
-                            View Products
-                        </button>
-                    </Link>
+        <section className="bg-canvas py-12 sm:py-16">
+            <div className="max-w-300 mx-auto px-4 sm:px-6 xl:px-0">
+                <div className="flex flex-wrap justify-between items-end mb-6 gap-4">
+                    <div>
+                        <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-ink">New Arrivals</h2>
+                        <p className="mt-1 text-sm text-muted">Fresh from our artisans&apos; workshops</p>
+                    </div>
+                    <LinkButton href="/products" variant="secondary">
+                        View Products <FaArrowRight className="h-3 w-3" />
+                    </LinkButton>
                 </div>
 
-                <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid gap-3 sm:gap-5 grid-cols-2 lg:grid-cols-4">
                     {isLoading
                         ? Array.from({ length: 4 }).map((_, i) => (
-                            <div key={i} className="h-64 bg-gray-200 rounded-lg animate-pulse" />
+                            <div key={i} className="rounded-card border border-line bg-surface overflow-hidden">
+                                <Skeleton className="aspect-square w-full rounded-none" />
+                                <div className="p-4 space-y-2"><Skeleton className="h-4 w-3/4" /><Skeleton className="h-4 w-1/3" /></div>
+                            </div>
                         ))
                         : products.length > 0
                             ? products.map((product: any) => (
@@ -52,9 +57,11 @@ const NewArrivals = () => {
                                     stock={product.stock}
                                 />
                             ))
-                            : <div className="col-span-4 text-center py-10 text-[#818B9C]">
-                                No products yet. Add products from the admin panel.
-                            </div>
+                            : (
+                                <div className="col-span-full rounded-card border border-line bg-surface">
+                                    <EmptyState icon={<FaBoxOpen />} title="No products yet" description="Add products from the admin panel." />
+                                </div>
+                            )
                     }
                 </div>
             </div>

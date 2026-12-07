@@ -29,8 +29,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body className={`${clashGrotesk.variable} antialiased`}>
+    <html lang="en" className={clashGrotesk.variable}>
+      <body className="antialiased">
         <QueryProvider>
           <ToastProvider>
             <ErrorBoundary>

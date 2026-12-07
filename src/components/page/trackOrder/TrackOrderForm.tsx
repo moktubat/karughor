@@ -4,9 +4,9 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { FaPhone, FaReceipt, FaSpinner } from 'react-icons/fa';
 import api from '@/lib/api';
 import { getApiErrorMessage } from '@/lib/apiError';
+import { Alert, Button, Field, Input, OrderStatusBadge, cn } from '@/components/ui';
 
 // Guest order tracking (CRIT-01b). The server needs BOTH the order number and
 // the phone used at checkout, and returns a reduced view with no personal data.
@@ -42,19 +42,8 @@ type TrackedOrder = {
     paymentMethod: string;
 };
 
-// Same badge colours as the customer's "My Orders" list (UserProfile).
-const STATUS_BADGES: Record<string, string> = {
-    new: 'bg-blue-100 text-blue-700',
-    confirmed: 'bg-yellow-100 text-yellow-700',
-    shipped: 'bg-purple-100 text-purple-700',
-    delivered: 'bg-green-100 text-green-700',
-    cancelled: 'bg-red-100 text-red-700',
-};
-
 const label = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const formatDate = (d: string) => new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-
-const inputCls = 'px-4 py-3 border border-[#E4E9EE] rounded-lg text-base focus:outline-none focus:border-[#C85A3A] focus:ring-2 focus:ring-[#C85A3A]/20';
 
 const TrackOrderForm = ({ defaultOrderNumber = '' }: { defaultOrderNumber?: string }) => {
     const [order, setOrder] = useState<TrackedOrder | null>(null);
@@ -82,77 +71,101 @@ const TrackOrderForm = ({ defaultOrderNumber = '' }: { defaultOrderNumber?: stri
 
     return (
         <div className="text-left">
-            {error && (
-                <div role="alert" className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-                    {error}
-                </div>
-            )}
+            {error && <Alert tone="danger" role="alert" className="mb-5">{error}</Alert>}
 
-            <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-6" noValidate>
-                <div className="flex flex-col gap-2">
-                    <label htmlFor="track-order-number" className="text-base font-medium text-[#0B0F0E] flex items-center gap-2">
-                        <FaReceipt className="text-[#C85A3A]" /> Order Number
-                    </label>
-                    <input id="track-order-number" type="text" placeholder="ORD-00012" autoComplete="off" {...register('orderNumber')} className={inputCls} />
-                    {errors.orderNumber && <span className="text-sm text-red-500">{errors.orderNumber.message}</span>}
-                </div>
+            <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5" noValidate>
+                <Field label="Order Number" htmlFor="track-order-number" error={errors.orderNumber?.message}>
+                    {(f) => (
+                        <Input
+                            id={f.id}
+                            aria-describedby={f.describedBy}
+                            invalid={f.invalid}
+                            type="text"
+                            placeholder="ORD-00012"
+                            autoComplete="off"
+                            className="font-mono uppercase placeholder:normal-case"
+                            {...register('orderNumber')}
+                        />
+                    )}
+                </Field>
 
-                <div className="flex flex-col gap-2">
-                    <label htmlFor="track-phone" className="text-base font-medium text-[#0B0F0E] flex items-center gap-2">
-                        <FaPhone className="text-[#C85A3A]" /> Phone Number
-                    </label>
-                    <input id="track-phone" type="tel" placeholder="01XXXXXXXXX" autoComplete="tel" {...register('phone')} className={inputCls} />
-                    {errors.phone && <span className="text-sm text-red-500">{errors.phone.message}</span>}
-                </div>
+                <Field label="Phone Number" htmlFor="track-phone" error={errors.phone?.message} hint="The number you used at checkout">
+                    {(f) => (
+                        <Input
+                            id={f.id}
+                            aria-describedby={f.describedBy}
+                            invalid={f.invalid}
+                            type="tel"
+                            inputMode="tel"
+                            placeholder="01XXXXXXXXX"
+                            autoComplete="tel"
+                            {...register('phone')}
+                        />
+                    )}
+                </Field>
 
-                <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="w-full px-8 py-4 bg-[#C85A3A] text-white rounded-lg text-lg font-semibold hover:bg-[#A84830] disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-all"
-                >
-                    {isSubmitting ? <><FaSpinner className="animate-spin" /> Tracking…</> : 'Track Order'}
-                </button>
+                <Button type="submit" size="lg" fullWidth loading={isSubmitting} loadingText="Tracking…">
+                    Track Order
+                </Button>
             </form>
 
             {order && (
-                <section aria-label="Order status" className="mt-8 border border-[#E4E9EE] rounded-lg p-6">
-                    <div className="flex items-center justify-between gap-3 mb-4">
-                        <div>
-                            <h2 className="text-base font-semibold text-[#0B0F0E]">{order.orderNumber}</h2>
-                            <p className="text-sm text-[#818B9C]">Placed on {formatDate(order.placedAt)}</p>
+                <section aria-label="Order status" className="mt-8 rounded-card border border-line overflow-hidden animate-fade-in">
+                    <div className="flex items-center justify-between gap-3 p-5 bg-canvas/60 border-b border-line">
+                        <div className="min-w-0">
+                            <h2 className="text-base font-semibold text-ink font-mono">{order.orderNumber}</h2>
+                            <p className="text-sm text-muted">Placed on {formatDate(order.placedAt)}</p>
                         </div>
-                        <span className={`px-3 py-1 rounded-full text-xs font-semibold ${STATUS_BADGES[order.status] || STATUS_BADGES.new}`}>
-                            {label(order.status)}
-                        </span>
+                        <OrderStatusBadge status={order.status} />
                     </div>
 
-                    <ul className="text-sm text-[#818B9C] space-y-1 mb-4">
-                        {order.statusHistory.map((h, i) => (
-                            <li key={i}>
-                                <span className="font-medium text-[#0B0F0E]">{label(h.status)}</span> — {formatDate(h.timestamp)}
-                            </li>
-                        ))}
-                    </ul>
+                    <div className="p-5 space-y-5">
+                        {/* Timeline */}
+                        <ol className="relative space-y-4">
+                            {order.statusHistory.map((h, i) => {
+                                const isLast = i === order.statusHistory.length - 1;
+                                return (
+                                    <li key={i} className="relative flex gap-3 pl-0.5">
+                                        {!isLast && <span aria-hidden className="absolute left-[7px] top-4 h-full w-px bg-line" />}
+                                        <span
+                                            aria-hidden
+                                            className={cn(
+                                                'relative mt-1 h-3.5 w-3.5 shrink-0 rounded-full ring-4',
+                                                isLast ? 'bg-brand ring-brand-soft' : 'bg-line-strong ring-surface',
+                                            )}
+                                        />
+                                        <p className="text-sm">
+                                            <span className="font-medium text-ink">{label(h.status)}</span>
+                                            <span className="text-muted"> — {formatDate(h.timestamp)}</span>
+                                        </p>
+                                    </li>
+                                );
+                            })}
+                        </ol>
 
-                    <ul className="divide-y divide-[#E4E9EE] border-t border-[#E4E9EE] text-sm">
-                        {order.items.map((item, i) => (
-                            <li key={i} className="flex justify-between py-2">
-                                <span className="text-[#0B0F0E]">{item.productName} × {item.quantity}</span>
-                                <span className="text-[#0B0F0E]">৳{item.subtotal}</span>
-                            </li>
-                        ))}
-                    </ul>
+                        <ul className="divide-y divide-line border-y border-line text-sm">
+                            {order.items.map((item, i) => (
+                                <li key={i} className="flex justify-between gap-3 py-2.5">
+                                    <span className="text-ink">{item.productName} × {item.quantity}</span>
+                                    <span className="text-ink font-medium tabular-nums">৳{item.subtotal}</span>
+                                </li>
+                            ))}
+                        </ul>
 
-                    <div className="border-t border-[#E4E9EE] pt-3 space-y-1 text-sm">
-                        <div className="flex justify-between text-[#818B9C]"><span>Subtotal</span><span>৳{order.subtotal}</span></div>
-                        <div className="flex justify-between text-[#818B9C]"><span>Delivery</span><span>৳{order.deliveryCharge}</span></div>
-                        {(order.tax ?? 0) > 0 && (
-                            <div className="flex justify-between text-[#818B9C]"><span>Tax</span><span>৳{order.tax}</span></div>
-                        )}
-                        {order.discount > 0 && (
-                            <div className="flex justify-between text-[#818B9C]"><span>Discount</span><span>−৳{order.discount}</span></div>
-                        )}
-                        <div className="flex justify-between font-semibold text-[#0B0F0E]"><span>Total ({order.paymentMethod === 'COD' ? 'cash on delivery' : order.paymentMethod})</span><span>৳{order.total}</span></div>
+                        <dl className="space-y-1.5 text-sm">
+                            <div className="flex justify-between text-muted"><dt>Subtotal</dt><dd className="tabular-nums">৳{order.subtotal}</dd></div>
+                            <div className="flex justify-between text-muted"><dt>Delivery</dt><dd className="tabular-nums">৳{order.deliveryCharge}</dd></div>
+                            {(order.tax ?? 0) > 0 && (
+                                <div className="flex justify-between text-muted"><dt>Tax</dt><dd className="tabular-nums">৳{order.tax}</dd></div>
+                            )}
+                            {order.discount > 0 && (
+                                <div className="flex justify-between text-muted"><dt>Discount</dt><dd className="tabular-nums">−৳{order.discount}</dd></div>
+                            )}
+                            <div className="flex justify-between pt-2 border-t border-line font-semibold text-ink">
+                                <dt>Total ({order.paymentMethod === 'COD' ? 'cash on delivery' : order.paymentMethod})</dt>
+                                <dd className="tabular-nums text-brand">৳{order.total}</dd>
+                            </div>
+                        </dl>
                     </div>
                 </section>
             )}

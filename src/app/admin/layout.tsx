@@ -8,21 +8,58 @@ import {
     FaBox,
     FaShoppingCart,
     FaUsers,
-    FaDollarSign,
+    FaChartLine,
     FaCog,
     FaBell,
-    FaUser,
     FaBars,
-    FaTimes,
     FaSignOutAlt,
+    FaStore,
 } from 'react-icons/fa';
+import type { IconType } from 'react-icons';
 import { useAuthStore } from '@/store/authStore';
 import { authService } from '@/lib/authService';
 import api from '@/lib/api';
+import { useScrollLock } from '@/hooks/useScrollLock';
+import { Spinner, IconButton, cn } from '@/components/ui';
 
 interface AdminLayoutProps {
     children: React.ReactNode;
 }
+
+type NavItem = { name: string; href: string; icon: IconType };
+
+const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
+    {
+        label: 'Overview',
+        items: [
+            { name: 'Dashboard', href: '/admin/dashboard', icon: FaTachometerAlt },
+            { name: 'Revenue', href: '/admin/revenue', icon: FaChartLine },
+        ],
+    },
+    {
+        label: 'Store',
+        items: [
+            { name: 'Orders', href: '/admin/orders', icon: FaShoppingCart },
+            { name: 'Products', href: '/admin/products', icon: FaBox },
+            { name: 'Customers', href: '/admin/customers', icon: FaUsers },
+        ],
+    },
+    {
+        label: 'System',
+        items: [
+            { name: 'Notifications', href: '/admin/notifications', icon: FaBell },
+            { name: 'Settings', href: '/admin/settings', icon: FaCog },
+        ],
+    },
+];
+
+const PAGE_TITLES: Record<string, string> = {
+    ...Object.fromEntries(NAV_GROUPS.flatMap((g) => g.items.map((i) => [i.href, i.name]))),
+    '/admin/profile': 'Profile',
+};
+
+const initials = (name?: string) =>
+    (name || 'Admin').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('');
 
 const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
     const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -32,6 +69,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
     const pathname = usePathname();
     const router = useRouter();
     const { admin } = useAuthStore();
+    useScrollLock(sidebarOpen);
 
     // ── Auth check ────────────────────────────────────────────────────────────
     useEffect(() => {
@@ -62,31 +100,31 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
         }
     }, [pathname, router]);
 
+    // Escape closes the mobile menu.
+    useEffect(() => {
+        if (!sidebarOpen) return;
+        const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSidebarOpen(false); };
+        document.addEventListener('keydown', onKey);
+        return () => document.removeEventListener('keydown', onKey);
+    }, [sidebarOpen]);
+
     if (pathname === '/admin/login') {
         return <>{children}</>;
     }
 
     if (!authChecked) {
         return (
-            <div className="w-full min-h-screen bg-[#F7F7F7] flex items-center justify-center">
-                <div className="text-[#818B9C] text-base">Verifying access...</div>
+            <div className="w-full min-h-screen bg-canvas flex flex-col items-center justify-center gap-3 text-muted">
+                <Spinner className="h-6 w-6 text-brand" />
+                <p className="text-sm">Verifying access...</p>
             </div>
         );
     }
 
-    // ── Menu ──────────────────────────────────────────────────────────────────
-    const menuItems = [
-        { name: 'Dashboard', href: '/admin/dashboard', icon: FaTachometerAlt },
-        { name: 'Orders', href: '/admin/orders', icon: FaShoppingCart },
-        { name: 'Products', href: '/admin/products', icon: FaBox },
-        { name: 'Customers', href: '/admin/customers', icon: FaUsers },
-        { name: 'Revenue', href: '/admin/revenue', icon: FaDollarSign },
-        { name: 'Notifications', href: '/admin/notifications', icon: FaBell },
-        { name: 'Settings', href: '/admin/settings', icon: FaCog },
-        { name: 'Profile', href: '/admin/profile', icon: FaUser },
-    ];
-
-    const isActive = (path: string) => pathname === path;
+    const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+    const pageTitle = PAGE_TITLES[pathname] ?? 'Admin';
+    const adminName = admin?.fullName || 'Administrator';
+    const adminRole = admin?.role === 'super_admin' ? 'Super Admin' : 'Admin';
 
     const handleLogout = async () => {
         try {
@@ -97,76 +135,127 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
         }
     };
 
-    return (
-        <div className="w-full min-h-screen bg-[#F7F7F7]">
-            {/* Mobile Header */}
-            <div className="lg:hidden bg-white border-b border-[#E4E9EE] px-4 py-4 flex justify-between items-center sticky top-0 z-50">
-                <h1 className="text-xl font-bold text-[#0B0F0E]">Admin Panel</h1>
-                <button onClick={() => setSidebarOpen(!sidebarOpen)}>
-                    {sidebarOpen ? <FaTimes /> : <FaBars />}
-                </button>
+    const sidebar = (
+        <div className="h-full flex flex-col">
+            <div className="h-16 flex items-center gap-2.5 px-5 border-b border-line shrink-0">
+                <Link href="/admin/dashboard" className="flex items-center gap-2.5 rounded-md" onClick={() => setSidebarOpen(false)}>
+                    <span className="flex h-8 w-8 items-center justify-center rounded-control bg-brand text-white text-sm font-bold">K</span>
+                    <span className="text-lg font-semibold tracking-tight text-ink">Karughor</span>
+                </Link>
+                <span className="ml-auto rounded-full bg-canvas px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-muted ring-1 ring-inset ring-line">
+                    Admin
+                </span>
             </div>
 
-            <div className="flex max-w-350 mx-auto">
-                {/* Sidebar */}
-                <aside
-                    className={`fixed lg:sticky top-0 left-0 h-screen bg-white border-r border-[#E4E9EE] transition-transform duration-300 z-40 w-56
-                    ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}`}
+            <nav aria-label="Admin" className="flex-1 overflow-y-auto scroll-thin px-3 py-4 space-y-6">
+                {NAV_GROUPS.map((group) => (
+                    <div key={group.label}>
+                        <p className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-subtle">{group.label}</p>
+                        <ul className="space-y-0.5">
+                            {group.items.map((item) => {
+                                const Icon = item.icon;
+                                const active = isActive(item.href);
+                                return (
+                                    <li key={item.href}>
+                                        <Link
+                                            href={item.href}
+                                            onClick={() => setSidebarOpen(false)}
+                                            aria-current={active ? 'page' : undefined}
+                                            className={cn(
+                                                'group flex items-center gap-3 rounded-control px-3 h-10 text-sm font-medium transition-colors duration-150',
+                                                active ? 'bg-brand-soft text-brand-strong' : 'text-ink-soft hover:bg-canvas hover:text-ink',
+                                            )}
+                                        >
+                                            <Icon className={cn('h-4 w-4 shrink-0', active ? 'text-brand' : 'text-subtle group-hover:text-ink-soft')} />
+                                            {item.name}
+                                        </Link>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </div>
+                ))}
+            </nav>
+
+            <div className="border-t border-line p-3 space-y-1 shrink-0">
+                <Link
+                    href="/admin/profile"
+                    onClick={() => setSidebarOpen(false)}
+                    aria-current={isActive('/admin/profile') ? 'page' : undefined}
+                    className={cn(
+                        'flex items-center gap-3 rounded-control p-2 transition-colors duration-150',
+                        isActive('/admin/profile') ? 'bg-brand-soft' : 'hover:bg-canvas',
+                    )}
                 >
-                    <div className="h-full flex flex-col">
-                        <div className="p-4 border-b border-[#E4E9EE]">
-                            <h1 className="text-2xl font-bold text-[#C85A3A]">Admin Panel</h1>
-                            <p className="text-sm text-[#818B9C] mt-1">
-                                {admin?.fullName || 'Administrator'}
-                            </p>
-                        </div>
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-ink text-white text-xs font-semibold">
+                        {initials(admin?.fullName)}
+                    </span>
+                    <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold text-ink">{adminName}</span>
+                        <span className="block text-xs text-muted">{adminRole} · Profile</span>
+                    </span>
+                </Link>
+                <button
+                    type="button"
+                    onClick={handleLogout}
+                    disabled={isLoggingOut}
+                    className="w-full flex items-center gap-3 rounded-control px-3 h-10 text-sm font-medium text-red-600 transition-colors duration-150 hover:bg-red-50 disabled:opacity-60"
+                >
+                    {isLoggingOut ? <Spinner /> : <FaSignOutAlt className="h-4 w-4" />}
+                    {isLoggingOut ? 'Logging out...' : 'Logout'}
+                </button>
+            </div>
+        </div>
+    );
 
-                        <nav className="flex-1 py-4 px-4 overflow-y-auto">
-                            <ul className="space-y-2">
-                                {menuItems.map((item) => {
-                                    const Icon = item.icon;
-                                    return (
-                                        <li key={item.href}>
-                                            <Link
-                                                href={item.href}
-                                                onClick={() => setSidebarOpen(false)}
-                                                className={`flex items-center gap-3 px-3 py-2 rounded-lg font-medium ${isActive(item.href)
-                                                    ? 'bg-[#C85A3A] text-white'
-                                                    : 'text-[#0B0F0E] hover:bg-[#F7F7F7]'
-                                                    }`}
-                                            >
-                                                <Icon />
-                                                {item.name}
-                                            </Link>
-                                        </li>
-                                    );
-                                })}
-                            </ul>
-                        </nav>
+    return (
+        <div className="w-full min-h-screen bg-canvas">
+            {/* Desktop sidebar */}
+            <aside className="hidden lg:block fixed inset-y-0 left-0 w-60 bg-surface border-r border-line z-30">
+                {sidebar}
+            </aside>
 
-                        <div className="p-4 border-t border-[#E4E9EE]">
-                            <button
-                                onClick={handleLogout}
-                                disabled={isLoggingOut}
-                                className="w-full flex items-center gap-3 text-red-600 hover:bg-red-50 px-4 py-3 rounded-lg"
+            {/* Mobile drawer */}
+            {sidebarOpen && (
+                <div className="lg:hidden fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Admin menu">
+                    <div className="absolute inset-0 bg-ink/45 animate-fade-in" onClick={() => setSidebarOpen(false)} aria-hidden />
+                    <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-surface shadow-overlay animate-sheet-in">
+                        {sidebar}
+                    </aside>
+                </div>
+            )}
+
+            <div className="lg:pl-60 flex flex-col min-h-screen">
+                {/* Top bar */}
+                <header className="sticky top-0 z-20 h-16 bg-surface/85 backdrop-blur border-b border-line">
+                    <div className="h-full flex items-center gap-3 px-4 sm:px-6 lg:px-8">
+                        <IconButton label="Open menu" className="lg:hidden -ml-2" onClick={() => setSidebarOpen(true)} aria-expanded={sidebarOpen}>
+                            <FaBars className="h-4 w-4" />
+                        </IconButton>
+                        <p className="text-sm font-semibold text-ink truncate">{pageTitle}</p>
+                        <div className="ml-auto flex items-center gap-1">
+                            <Link
+                                href="/"
+                                className="hidden sm:inline-flex items-center gap-2 h-9 px-3 rounded-control text-sm font-medium text-ink-soft hover:bg-canvas hover:text-ink transition-colors"
                             >
-                                <FaSignOutAlt />
-                                {isLoggingOut ? 'Logging out...' : 'Logout'}
-                            </button>
+                                <FaStore className="h-4 w-4 text-subtle" />
+                                View store
+                            </Link>
+                            <Link
+                                href="/admin/notifications"
+                                aria-label="Notifications"
+                                title="Notifications"
+                                className="inline-flex h-10 w-10 items-center justify-center rounded-control text-muted hover:bg-canvas hover:text-ink transition-colors"
+                            >
+                                <FaBell className="h-4 w-4" />
+                            </Link>
                         </div>
                     </div>
-                </aside>
+                </header>
 
-                {/* Overlay */}
-                {sidebarOpen && (
-                    <div
-                        className="fixed inset-0 bg-black/50 z-30 lg:hidden"
-                        onClick={() => setSidebarOpen(false)}
-                    />
-                )}
-
-                {/* Main */}
-                <main className="flex-1 min-h-screen">{children}</main>
+                <main key={pathname} className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 animate-page-in">
+                    {children}
+                </main>
             </div>
         </div>
     );

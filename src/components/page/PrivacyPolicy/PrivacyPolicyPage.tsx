@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
-import { MdKeyboardArrowRight } from 'react-icons/md';
+import { FaEnvelope, FaPhoneAlt, FaMapMarkerAlt } from 'react-icons/fa';
+import { Breadcrumbs, cn } from '@/components/ui';
 
 type Lang = 'en' | 'bn';
 
@@ -102,49 +102,47 @@ export default function PrivacyPolicyPage() {
     const t = content[lang];
 
     return (
-        <div className="bg-white w-full min-h-screen py-12 px-4">
-            <div className="max-w-300 mx-auto">
+        <div className="bg-surface w-full min-h-screen pt-5 md:pt-8 pb-14 md:pb-20">
+            <div className="max-w-3xl mx-auto px-4 sm:px-6">
 
-                <nav className="flex items-center gap-2 text-sm font-medium text-[#818B9C] mb-6">
-                    <Link href="/" className="text-[#C85A3A] hover:underline">Home</Link>
-                    <MdKeyboardArrowRight />
-                    <span className="text-[#0B0F0E] font-semibold">{t.breadcrumb}</span>
-                </nav>
+                <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: t.breadcrumb }]} />
 
-                <div className="flex items-start justify-between mb-8 flex-wrap gap-4">
+                <div className="mt-4 flex items-end justify-between mb-8 flex-wrap gap-4 pb-6 border-b border-line">
                     <div>
-                        <h1 className="text-3xl md:text-4xl font-bold text-[#0B0F0E] mb-2">{t.title}</h1>
-                        <p className="text-[#818B9C] text-sm">{t.updated}</p>
+                        <h1 className="text-3xl md:text-4xl font-semibold tracking-tight text-ink mb-2">{t.title}</h1>
+                        <p className="text-muted text-sm">{t.updated}</p>
                     </div>
 
-                    <div className="flex items-center border border-[#E4E9EE] rounded-lg overflow-hidden">
-                        <button
-                            onClick={() => setLang('en')}
-                            className={`px-4 py-2 text-sm font-semibold transition-all ${lang === 'en' ? 'bg-[#C85A3A] text-white' : 'text-[#818B9C] hover:bg-[#F7F7F7]'}`}
-                        >
-                            English
-                        </button>
-                        <button
-                            onClick={() => setLang('bn')}
-                            className={`px-4 py-2 text-sm font-semibold transition-all ${lang === 'bn' ? 'bg-[#C85A3A] text-white' : 'text-[#818B9C] hover:bg-[#F7F7F7]'}`}
-                        >
-                            বাংলা
-                        </button>
+                    <div role="group" aria-label="Language" className="inline-flex gap-1 rounded-control bg-canvas p-1 ring-1 ring-inset ring-line">
+                        {([['en', 'English'], ['bn', 'বাংলা']] as const).map(([value, label]) => (
+                            <button
+                                key={value}
+                                type="button"
+                                onClick={() => setLang(value)}
+                                aria-pressed={lang === value}
+                                className={cn(
+                                    'h-8 px-4 rounded-[6px] text-sm font-medium transition-[background-color,color,box-shadow] duration-150',
+                                    lang === value ? 'bg-surface text-ink shadow-raised' : 'text-muted hover:text-ink',
+                                )}
+                            >
+                                {label}
+                            </button>
+                        ))}
                     </div>
                 </div>
 
-                <div className="space-y-8 text-[#0B0F0E]">
+                <div className="space-y-8 text-ink animate-fade-in" key={lang}>
                     {t.sections.map((section) => (
                         <section key={section.heading}>
-                            <h2 className="text-xl font-semibold mb-3">{section.heading}</h2>
+                            <h2 className="text-lg sm:text-xl font-semibold mb-2">{section.heading}</h2>
                             {section.contact ? (
-                                <div className="mt-4 bg-[#F7F7F7] rounded-lg p-5 flex flex-col gap-2 text-[#818B9C]">
-                                    <p>📧 Email: <span className="text-[#0B0F0E] font-medium">support@karughor.com</span></p>
-                                    <p>📞 Phone: <span className="text-[#0B0F0E] font-medium">+880 1X-XXXX-XXXX</span></p>
-                                    <p>📍 Address: <span className="text-[#0B0F0E] font-medium">Dhaka, Bangladesh</span></p>
-                                </div>
+                                <ul className="mt-3 rounded-card border border-line p-5 flex flex-col gap-3 text-sm text-muted">
+                                    <li className="flex items-center gap-3"><FaEnvelope className="h-3.5 w-3.5 text-brand" aria-hidden /> Email: <span className="text-ink font-medium">support@karughor.com</span></li>
+                                    <li className="flex items-center gap-3"><FaPhoneAlt className="h-3.5 w-3.5 text-brand" aria-hidden /> Phone: <span className="text-ink font-medium">+880 1X-XXXX-XXXX</span></li>
+                                    <li className="flex items-center gap-3"><FaMapMarkerAlt className="h-3.5 w-3.5 text-brand" aria-hidden /> Address: <span className="text-ink font-medium">Dhaka, Bangladesh</span></li>
+                                </ul>
                             ) : (
-                                <p className="text-[#818B9C] leading-relaxed">{section.body}</p>
+                                <p className="text-ink-soft leading-relaxed">{section.body}</p>
                             )}
                         </section>
                     ))}

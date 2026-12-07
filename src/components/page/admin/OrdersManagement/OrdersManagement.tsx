@@ -3,13 +3,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-    FaSearch, FaEye, FaPhone, FaMapMarkerAlt,
-    FaTimes, FaSpinner,
+    FaEye, FaPhone, FaMapMarkerAlt, FaEnvelope, FaShoppingCart, FaArrowRight, FaStickyNote,
 } from 'react-icons/fa';
 import api from '@/lib/api';
 import { useToast } from '@/providers/ToastProvider';
-import { useScrollLock } from '@/hooks/useScrollLock';
 import { getApiErrorMessage } from '@/lib/apiError';
+import {
+    Button, IconButton, Card, PageHeader, FilterTabs, SearchInput, Pagination, Modal,
+    OrderStatusBadge, Table, Th, Td, trClasses, TableSkeletonRows, EmptyState, ErrorState, Skeleton,
+} from '@/components/ui';
 
 // ─── constants ────────────────────────────────────────────────────────────────
 
@@ -61,17 +63,8 @@ const NEXT_STATUS: Record<string, string> = {
     shipped: 'delivered',
 };
 
-const getStatusBadge = (status: string) => {
-    const map: Record<string, string> = {
-        new: 'bg-blue-100 text-blue-700 border-blue-200',
-        confirmed: 'bg-yellow-100 text-yellow-700 border-yellow-200',
-        shipped: 'bg-purple-100 text-purple-700 border-purple-200',
-        delivered: 'bg-green-100 text-green-700 border-green-200',
-        cancelled: 'bg-red-100 text-red-700 border-red-200',
-        returned: 'bg-gray-100 text-gray-700 border-gray-200',
-    };
-    return map[status] || map.new;
-};
+type DatedOrder = { orderDate?: string; createdAt?: string };
+const formatDate = (order: DatedOrder) => new Date((order.orderDate || order.createdAt) as string).toLocaleDateString('en-GB');
 
 // ─── component ────────────────────────────────────────────────────────────────
 
@@ -85,10 +78,9 @@ const OrdersManagement = () => {
     const [updatingId, setUpdatingId] = useState<string | null>(null);
     const [updatingStatus, setUpdatingStatus] = useState<string | null>(null);
     const { showSuccess, showError } = useToast();
-    useScrollLock(!!selectedOrder);
 
     // ── paginated orders ──────────────────────────────────────────────────────
-    const { data, isLoading } = useQuery({
+    const { data, isLoading, isError, error, refetch, isFetching } = useQuery({
         queryKey: ['admin-orders', selectedStatus, searchQuery, page],
         queryFn: async () => {
             const params: Record<string, string> = {
@@ -103,7 +95,7 @@ const OrdersManagement = () => {
         },
     });
 
-    const orders = data?.orders || [];
+    const orders: any[] = data?.orders || [];
     const pagination = data?.pagination;
     const totalPages = pagination?.pages || 1;
 
@@ -139,10 +131,7 @@ const OrdersManagement = () => {
 
             setSelectedOrder(null);
 
-            const formatStatus = (s: string) =>
-                s.charAt(0).toUpperCase() + s.slice(1);
-
-            showSuccess(`Order moved to ${formatStatus(variables.status)}`);
+            showSuccess(`Order moved to ${capitalise(variables.status)}`);
         },
 
         onError: (err) => {
@@ -182,318 +171,276 @@ const OrdersManagement = () => {
 
     useEffect(() => () => { if (searchTimerRef.current) clearTimeout(searchTimerRef.current); }, []);
 
+    const nextStepButton = (order: { _id: string; status: string }, className?: string) => {
+        const next = NEXT_STATUS[order.status];
+        if (!next) return null;
+        return (
+            <Button
+                size="sm"
+                onClick={() => updateStatus({ orderId: order._id, status: next })}
+                loading={updatingId === order._id}
+                disabled={updatingId === order._id}
+                leftIcon={<FaArrowRight className="h-3 w-3" />}
+                className={className}
+            >
+                Mark {capitalise(next)}
+            </Button>
+        );
+    };
+
+    const emptyState = (
+        <EmptyState
+            icon={<FaShoppingCart />}
+            title="No orders found"
+            description={searchQuery || selectedStatus !== 'all'
+                ? 'Try a different search or status filter.'
+                : 'Orders will appear here as soon as customers place them.'}
+        />
+    );
+
     // ── render ────────────────────────────────────────────────────────────────
     return (
-        <div className="bg-[#F7F7F7] min-h-screen p-4">
-            <div className="max-w-350 mx-auto">
+        <div>
+            <PageHeader
+                title="Orders Management"
+                description="Manage all your COD orders: confirm, ship and mark them delivered."
+            />
 
-                {/* Header */}
-                <div className="mb-8">
-                    <h1 className="text-3xl font-bold text-[#0B0F0E] mb-2">Orders Management</h1>
-                    <p className="text-[#818B9C]">Manage all your COD orders</p>
+            <Card className="overflow-hidden">
+                {/* Toolbar */}
+                <div className="flex flex-col gap-3 p-4 border-b border-line lg:flex-row lg:items-center lg:justify-between">
+                    <FilterTabs
+                        label="Filter orders by status"
+                        value={selectedStatus}
+                        onChange={(v) => { setSelectedStatus(v); setPage(1); }}
+                        options={STATUS_OPTIONS.map((o) => ({ ...o, count: countByStatus(o.value) }))}
+                    />
+                    <SearchInput
+                        label="Search orders"
+                        placeholder="Search by order #, customer, or phone..."
+                        onChange={(e) => handleSearchChange(e.target.value)}
+                        containerClassName="w-full lg:w-80"
+                    />
                 </div>
 
-                {/* Status Tabs */}
-                <div className="bg-white border border-[#E4E9EE] rounded-lg p-2 mb-6 overflow-x-auto">
-                    <div className="flex gap-2 min-w-max">
-                        {STATUS_OPTIONS.map((opt) => (
-                            <button
-                                key={opt.value}
-                                onClick={() => { setSelectedStatus(opt.value); setPage(1); }}
-                                className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all whitespace-nowrap ${selectedStatus === opt.value
-                                    ? 'bg-[#C85A3A] text-white'
-                                    : 'text-[#818B9C] hover:bg-[#F7F7F7]'
-                                    }`}
-                            >
-                                {opt.label}
-                                <span className={`ml-2 px-2 py-0.5 rounded-full text-xs ${selectedStatus === opt.value
-                                    ? 'bg-white/20 text-white'
-                                    : 'bg-[#F7F7F7] text-[#818B9C]'
-                                    }`}>
-                                    {countByStatus(opt.value)}
-                                </span>
-                            </button>
-                        ))}
-                    </div>
-                </div>
-
-                {/* Search */}
-                <div className="bg-white border border-[#E4E9EE] rounded-lg p-4 mb-6">
-                    <div className="relative max-w-md">
-                        <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-[#818B9C]" />
-                        <input
-                            disabled={isLoading}
-                            type="text"
-                            placeholder="Search by order #, customer, or phone..."
-                            onChange={(e) => handleSearchChange(e.target.value)}
-                            className="w-full pl-10 pr-4 py-2.5 border border-[#E4E9EE] rounded-lg text-sm focus:outline-none focus:border-[#C85A3A] focus:ring-2 focus:ring-[#C85A3A]/20"
-                        />
-                    </div>
-                </div>
-
-                {/* Table */}
-                <div className="bg-white border border-[#E4E9EE] rounded-lg overflow-hidden">
-                    <div className="overflow-x-auto">
-                        <table className="w-full">
-                            <thead className="bg-[#F7F7F7] border-b border-[#E4E9EE]">
+                {isError ? (
+                    <ErrorState message={getApiErrorMessage(error, "Couldn't load orders.")} onRetry={() => refetch()} retrying={isFetching} />
+                ) : !isLoading && orders.length === 0 ? (
+                    emptyState
+                ) : (
+                    <>
+                        {/* Table (tablet / desktop) */}
+                        <Table className="hidden md:block">
+                            <thead>
                                 <tr>
-                                    {['Order #', 'Customer', 'Phone', 'Items', 'Total', 'Status', 'Date', 'Actions'].map((h) => (
-                                        <th
-                                            key={h}
-                                            className={`py-4 px-4 text-sm font-semibold text-[#818B9C] ${h === 'Items' || h === 'Status' || h === 'Actions'
-                                                ? 'text-center'
-                                                : h === 'Total'
-                                                    ? 'text-right'
-                                                    : 'text-left'
-                                                }`}
-                                        >
-                                            {h}
-                                        </th>
-                                    ))}
+                                    <Th>Order #</Th>
+                                    <Th>Customer</Th>
+                                    <Th align="center">Items</Th>
+                                    <Th align="right">Total</Th>
+                                    <Th align="center">Status</Th>
+                                    <Th>Date</Th>
+                                    <Th align="right">Actions</Th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {isLoading
-                                    ? Array.from({ length: 8 }).map((_, i) => (
-                                        <tr key={i} className="border-b border-[#E4E9EE]">
-                                            {Array.from({ length: 8 }).map((_, j) => (
-                                                <td key={j} className="py-4 px-4">
-                                                    <div className="h-4 bg-gray-100 rounded animate-pulse" />
-                                                </td>
-                                            ))}
-                                        </tr>
-                                    ))
-                                    : orders.map((order: any) => (
-                                        <tr
-                                            key={order._id}
-                                            className="border-b border-[#E4E9EE] hover:bg-[#F7F7F7] transition-colors"
-                                        >
-                                            <td className="py-4 px-4 font-mono text-sm text-[#818B9C]">
-                                                {order.orderNumber}
-                                            </td>
-                                            <td className="py-4 px-4 font-medium text-[#0B0F0E]">
-                                                {order.customer?.name}
-                                            </td>
-                                            <td className="py-4 px-4 text-[#818B9C] text-sm">
-                                                {order.customer?.phone}
-                                            </td>
-                                            <td className="py-4 px-4 text-center text-[#0B0F0E]">
-                                                {order.items?.length}
-                                            </td>
-                                            <td className="py-4 px-4 text-right font-semibold text-[#C85A3A]">
-                                                ৳{order.total}
-                                            </td>
-                                            <td className="py-4 px-4">
-                                                <div className="flex justify-center">
-                                                    <span className={`px-3 py-1 rounded-full text-xs font-semibold border ${getStatusBadge(order.status)}`}>
-                                                        {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
-                                                    </span>
-                                                </div>
-                                            </td>
-                                            <td className="py-4 px-4 text-sm text-[#818B9C]">
-                                                {new Date(order.orderDate || order.createdAt).toLocaleDateString('en-GB')}
-                                            </td>
-                                            <td className="py-4 px-4">
-                                                <div className="flex items-center justify-center gap-2">
-                                                    <button
-                                                        onClick={() => setSelectedOrder(order)}
-                                                        className="p-2 text-[#818B9C] hover:text-[#C85A3A] hover:bg-[#FFF5F2] rounded-lg transition-all"
-                                                        title="View details"
-                                                    >
-                                                        <FaEye className="w-4 h-4" />
-                                                    </button>
-                                                    {NEXT_STATUS[order.status] && (
-                                                        <button
-                                                            onClick={() => updateStatus({ orderId: order._id, status: NEXT_STATUS[order.status] })}
-                                                            disabled={updatingId === order._id}
-                                                            className="px-3 py-1.5 bg-[#C85A3A] text-white text-xs font-semibold rounded-lg hover:bg-[#A84830] transition-all disabled:opacity-50 whitespace-nowrap"
-                                                        >
-                                                            {updatingId === order._id
-                                                                ? <FaSpinner className="animate-spin inline mr-1" />
-                                                                : <span className="mr-1">→</span>
-                                                            }
-                                                            {NEXT_STATUS[order.status].charAt(0).toUpperCase() + NEXT_STATUS[order.status].slice(1)}
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    ))
-                                }
+                                {isLoading ? <TableSkeletonRows rows={8} cols={7} /> : orders.map((order) => (
+                                    <tr key={order._id} className={trClasses}>
+                                        <Td className="font-mono text-xs text-muted whitespace-nowrap">{order.orderNumber}</Td>
+                                        <Td>
+                                            <p className="font-medium text-ink">{order.customer?.name}</p>
+                                            <p className="text-xs text-muted">{order.customer?.phone}</p>
+                                        </Td>
+                                        <Td align="center" className="text-ink-soft tabular-nums">{order.items?.length}</Td>
+                                        <Td align="right" className="font-semibold text-ink tabular-nums whitespace-nowrap">৳{order.total}</Td>
+                                        <Td align="center"><OrderStatusBadge status={order.status} /></Td>
+                                        <Td className="text-muted whitespace-nowrap">{formatDate(order)}</Td>
+                                        <Td align="right">
+                                            <div className="flex items-center justify-end gap-1.5">
+                                                <IconButton label="View details" tone="brand" onClick={() => setSelectedOrder(order)}>
+                                                    <FaEye className="h-4 w-4" />
+                                                </IconButton>
+                                                {nextStepButton(order)}
+                                            </div>
+                                        </Td>
+                                    </tr>
+                                ))}
                             </tbody>
-                        </table>
-                    </div>
+                        </Table>
 
-                    {!isLoading && orders.length === 0 && (
-                        <div className="text-center py-16 text-[#818B9C]">
-                            <FaSearch className="w-10 h-10 mx-auto mb-3 opacity-30" />
-                            <p>No orders found</p>
-                        </div>
-                    )}
-                </div>
+                        {/* Cards (mobile) */}
+                        <ul className="md:hidden divide-y divide-line">
+                            {isLoading
+                                ? Array.from({ length: 5 }).map((_, i) => <li key={i} className="p-4"><Skeleton className="h-16 w-full" /></li>)
+                                : orders.map((order) => (
+                                    <li key={order._id} className="p-4">
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div className="min-w-0">
+                                                <p className="font-medium text-ink truncate">{order.customer?.name}</p>
+                                                <p className="text-xs text-muted">{order.customer?.phone}</p>
+                                                <p className="mt-1 font-mono text-xs text-muted">{order.orderNumber} · {formatDate(order)}</p>
+                                            </div>
+                                            <div className="text-right shrink-0 space-y-1">
+                                                <p className="font-semibold text-ink tabular-nums">৳{order.total}</p>
+                                                <OrderStatusBadge status={order.status} />
+                                            </div>
+                                        </div>
+                                        <div className="mt-3 flex gap-2">
+                                            <Button variant="secondary" size="sm" className="flex-1" onClick={() => setSelectedOrder(order)} leftIcon={<FaEye className="h-3.5 w-3.5" />}>
+                                                Details
+                                            </Button>
+                                            {nextStepButton(order, 'flex-1')}
+                                        </div>
+                                    </li>
+                                ))}
+                        </ul>
+                    </>
+                )}
 
-                {/* Pagination */}
-                {totalPages > 1 && (
-                    <div className="flex justify-center gap-2 mt-6">
-                        <button
-                            onClick={() => setPage((p) => Math.max(1, p - 1))}
-                            disabled={page === 1}
-                            className="px-4 py-2 border border-[#C85A3A] text-[#C85A3A] rounded-lg text-sm font-semibold hover:bg-[#C85A3A] hover:text-white transition-all disabled:opacity-40"
-                        >
-                            ← Prev
-                        </button>
-                        <span className="px-4 py-2 text-sm text-[#818B9C]">
-                            Page {page} of {totalPages}
-                        </span>
-                        <button
-                            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                            disabled={page === totalPages}
-                            className="px-4 py-2 border border-[#C85A3A] text-[#C85A3A] rounded-lg text-sm font-semibold hover:bg-[#C85A3A] hover:text-white transition-all disabled:opacity-40"
-                        >
-                            Next →
-                        </button>
+                {!isError && totalPages > 1 && (
+                    <div className="border-t border-line px-4 py-3">
+                        <Pagination page={page} totalPages={totalPages} onPageChange={setPage} busy={isFetching} />
                     </div>
                 )}
-            </div>
+            </Card>
 
             {/* ── Order Detail Modal ───────────────────────────────────────── */}
-            {selectedOrder && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-                    <div className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <Modal
+                open={!!selectedOrder}
+                onClose={() => setSelectedOrder(null)}
+                size="lg"
+                title={selectedOrder?.orderNumber}
+                titleAddon={selectedOrder && <OrderStatusBadge status={selectedOrder.status} />}
+                description={selectedOrder && `Placed on ${formatDate(selectedOrder)}`}
+            >
+                {selectedOrder && (
+                    <div className="space-y-6">
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            {/* Customer */}
+                            <section>
+                                <h3 className="text-xs font-semibold uppercase tracking-wide text-muted mb-2">Customer</h3>
+                                <div className="space-y-2 rounded-card border border-line p-4 text-sm">
+                                    <p className="font-semibold text-ink">{selectedOrder.customer?.name}</p>
+                                    <p className="flex items-center gap-2 text-ink-soft">
+                                        <FaPhone className="h-3 w-3 text-subtle shrink-0" />
+                                        <a href={`tel:${selectedOrder.customer?.phone}`} className="hover:text-brand">{selectedOrder.customer?.phone}</a>
+                                    </p>
+                                    {selectedOrder.customer?.email && (
+                                        <p className="flex items-center gap-2 text-ink-soft break-all">
+                                            <FaEnvelope className="h-3 w-3 text-subtle shrink-0" />
+                                            {selectedOrder.customer.email}
+                                        </p>
+                                    )}
+                                </div>
+                            </section>
 
-                        {/* Modal header */}
-                        <div className="sticky top-0 bg-white border-b border-[#E4E9EE] p-6 flex items-center justify-between">
-                            <div>
-                                <h2 className="text-xl font-bold text-[#0B0F0E]">
-                                    {selectedOrder.orderNumber}
-                                </h2>
-                                <span className={`text-xs font-semibold px-3 py-1 rounded-full border ${getStatusBadge(selectedOrder.status)}`}>
-                                    {selectedOrder.status.charAt(0).toUpperCase() + selectedOrder.status.slice(1)}
-                                </span>
-                            </div>
-                            <button
-                                onClick={() => setSelectedOrder(null)}
-                                className="p-2 hover:bg-[#F7F7F7] rounded-lg transition-colors"
-                            >
-                                <FaTimes className="w-5 h-5" />
-                            </button>
+                            {/* Delivery */}
+                            <section>
+                                <h3 className="text-xs font-semibold uppercase tracking-wide text-muted mb-2">Delivery address</h3>
+                                <div className="flex items-start gap-2 rounded-card border border-line p-4 text-sm text-ink-soft">
+                                    <FaMapMarkerAlt className="h-3.5 w-3.5 text-subtle mt-0.5 shrink-0" />
+                                    <span>
+                                        {selectedOrder.customer?.address?.street},&nbsp;
+                                        {selectedOrder.customer?.address?.area},&nbsp;
+                                        {selectedOrder.customer?.address?.city}
+                                        <span className="block mt-1 text-xs text-muted">
+                                            {selectedOrder.customer?.address?.deliveryLocation === 'inside_dhaka' ? 'Inside Dhaka' : 'Outside Dhaka'}
+                                        </span>
+                                    </span>
+                                </div>
+                            </section>
                         </div>
 
-                        <div className="p-6 space-y-6">
-
-                            {/* Customer */}
-                            <div>
-                                <h3 className="text-base font-semibold text-[#0B0F0E] mb-3">Customer</h3>
-                                <div className="space-y-2 bg-[#F7F7F7] p-4 rounded-lg text-sm">
-                                    <p className="font-semibold text-[#0B0F0E]">{selectedOrder.customer?.name}</p>
-                                    <div className="flex items-center gap-2 text-[#818B9C]">
-                                        <FaPhone className="text-[#C85A3A]" />
-                                        {selectedOrder.customer?.phone}
-                                    </div>
-                                    {selectedOrder.customer?.email && (
-                                        <p className="text-[#818B9C]">{selectedOrder.customer.email}</p>
-                                    )}
-                                    <div className="flex items-start gap-2 text-[#818B9C]">
-                                        <FaMapMarkerAlt className="text-[#C85A3A] mt-0.5 shrink-0" />
-                                        <span>
-                                            {selectedOrder.customer?.address?.street},&nbsp;
-                                            {selectedOrder.customer?.address?.area},&nbsp;
-                                            {selectedOrder.customer?.address?.city}
-                                            {' '}({selectedOrder.customer?.address?.deliveryLocation === 'inside_dhaka' ? 'Inside Dhaka' : 'Outside Dhaka'})
+                        {/* Items + totals */}
+                        <section>
+                            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted mb-2">Items</h3>
+                            <div className="rounded-card border border-line divide-y divide-line text-sm">
+                                {selectedOrder.items?.map((item: any, i: number) => (
+                                    <div key={i} className="flex justify-between items-center gap-4 px-4 py-3">
+                                        <div className="min-w-0">
+                                            <p className="font-medium text-ink truncate">{item.productName || `Product ${i + 1}`}</p>
+                                            <p className="text-xs text-muted">Qty: {item.quantity}</p>
+                                        </div>
+                                        <span className="font-semibold text-ink tabular-nums">
+                                            ৳{item.price ? item.price * item.quantity : item.subtotal || '—'}
                                         </span>
                                     </div>
-                                </div>
-                            </div>
-
-                            {/* Items */}
-                            <div>
-                                <h3 className="text-base font-semibold text-[#0B0F0E] mb-3">Items</h3>
-                                <div className="space-y-2">
-                                    {selectedOrder.items?.map((item: any, i: number) => (
-                                        <div key={i} className="flex justify-between items-center p-3 bg-[#F7F7F7] rounded-lg text-sm">
-                                            <div>
-                                                <p className="font-semibold text-[#0B0F0E]">
-                                                    {item.productName || `Product ${i + 1}`}
-                                                </p>
-                                                <p className="text-[#818B9C]">Qty: {item.quantity}</p>
-                                            </div>
-                                            <span className="font-semibold text-[#C85A3A]">
-                                                ৳{item.price ? item.price * item.quantity : item.subtotal || '—'}
-                                            </span>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-
-                            {/* Totals */}
-                            <div className="space-y-2 bg-[#F7F7F7] p-4 rounded-lg text-sm">
-                                <div className="flex justify-between">
-                                    <span className="text-[#818B9C]">Subtotal</span>
-                                    <span className="font-semibold">৳{selectedOrder.subtotal}</span>
-                                </div>
-                                <div className="flex justify-between">
-                                    <span className="text-[#818B9C]">Delivery</span>
-                                    <span className="font-semibold">৳{selectedOrder.deliveryCharge}</span>
-                                </div>
-                                {selectedOrder.tax > 0 && (
+                                ))}
+                                <div className="space-y-1.5 px-4 py-3 bg-canvas/60">
                                     <div className="flex justify-between">
-                                        <span className="text-[#818B9C]">Tax{selectedOrder.taxPercentage ? ` (${selectedOrder.taxPercentage}%)` : ''}</span>
-                                        <span className="font-semibold">৳{selectedOrder.tax}</span>
+                                        <span className="text-muted">Subtotal</span>
+                                        <span className="font-medium tabular-nums">৳{selectedOrder.subtotal}</span>
                                     </div>
-                                )}
-                                <div className="flex justify-between pt-2 border-t border-[#E4E9EE]">
-                                    <span className="font-semibold text-[#0B0F0E]">Total (COD)</span>
-                                    <span className="font-bold text-[#C85A3A] text-lg">৳{selectedOrder.total}</span>
-                                </div>
-                            </div>
-
-                            {/* Customer notes */}
-                            {selectedOrder.customerNotes && (
-                                <div className="bg-yellow-50 border border-yellow-200 p-4 rounded-lg text-sm">
-                                    <p className="font-semibold text-[#0B0F0E] mb-1">Customer Note</p>
-                                    <p className="text-[#818B9C]">{selectedOrder.customerNotes}</p>
-                                </div>
-                            )}
-
-                            {/* Status actions */}
-                            <div>
-                                <h3 className="text-base font-semibold text-[#0B0F0E] mb-3">Update Status</h3>
-                                {statusActions(selectedOrder).length === 0 && !canRestock(selectedOrder) && (
-                                    <p className="text-sm text-[#818B9C]">
-                                        This order is {selectedOrder.status}; its status can no longer change.
-                                    </p>
-                                )}
-                                <div className="flex flex-wrap gap-2">
-                                    {statusActions(selectedOrder).map(({ status: s, restock, label }) => {
-                                        const key = restock === undefined ? s : `${s}:${restock}`;
-                                        return (
-                                            <button
-                                                key={key}
-                                                onClick={() => updateStatus({ orderId: selectedOrder._id, status: s, restock })}
-                                                disabled={updatingId === selectedOrder._id || isRestocking}
-                                                className="px-4 py-2 rounded-lg text-sm font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed border border-[#C85A3A] text-[#C85A3A] hover:bg-[#C85A3A] hover:text-white"
-                                            >
-                                                {updatingStatus === key ? <FaSpinner className="animate-spin inline mr-1" /> : null}
-                                                {label}
-                                            </button>
-                                        );
-                                    })}
-                                    {canRestock(selectedOrder) && (
-                                        <button
-                                            onClick={() => restockOrder(selectedOrder._id)}
-                                            disabled={isRestocking || updatingId === selectedOrder._id}
-                                            className="px-4 py-2 rounded-lg text-sm font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed border border-[#C85A3A] text-[#C85A3A] hover:bg-[#C85A3A] hover:text-white"
-                                        >
-                                            {isRestocking ? <FaSpinner className="animate-spin inline mr-1" /> : null}
-                                            Restore stock
-                                        </button>
+                                    <div className="flex justify-between">
+                                        <span className="text-muted">Delivery</span>
+                                        <span className="font-medium tabular-nums">৳{selectedOrder.deliveryCharge}</span>
+                                    </div>
+                                    {selectedOrder.tax > 0 && (
+                                        <div className="flex justify-between">
+                                            <span className="text-muted">Tax{selectedOrder.taxPercentage ? ` (${selectedOrder.taxPercentage}%)` : ''}</span>
+                                            <span className="font-medium tabular-nums">৳{selectedOrder.tax}</span>
+                                        </div>
                                     )}
+                                    <div className="flex justify-between pt-2 mt-1 border-t border-line">
+                                        <span className="font-semibold text-ink">Total (COD)</span>
+                                        <span className="font-semibold text-brand text-base tabular-nums">৳{selectedOrder.total}</span>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
+                        </section>
+
+                        {/* Customer notes */}
+                        {selectedOrder.customerNotes && (
+                            <div className="flex gap-3 rounded-card border border-amber-200 bg-amber-50 p-4 text-sm">
+                                <FaStickyNote className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+                                <div>
+                                    <p className="font-semibold text-ink mb-0.5">Customer Note</p>
+                                    <p className="text-ink-soft">{selectedOrder.customerNotes}</p>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Status actions */}
+                        <section>
+                            <h3 className="text-sm font-semibold text-ink mb-2">Update Status</h3>
+                            {statusActions(selectedOrder).length === 0 && !canRestock(selectedOrder) && (
+                                <p className="text-sm text-muted">
+                                    This order is {selectedOrder.status}; its status can no longer change.
+                                </p>
+                            )}
+                            <div className="flex flex-wrap gap-2">
+                                {statusActions(selectedOrder).map(({ status: s, restock, label }) => {
+                                    const key = restock === undefined ? s : `${s}:${restock}`;
+                                    const destructive = s === 'cancelled' || s === 'returned';
+                                    return (
+                                        <Button
+                                            key={key}
+                                            size="sm"
+                                            variant={destructive ? 'secondary' : 'outline'}
+                                            className={destructive ? 'text-red-600 hover:text-red-700' : undefined}
+                                            onClick={() => updateStatus({ orderId: selectedOrder._id, status: s, restock })}
+                                            disabled={updatingId === selectedOrder._id || isRestocking}
+                                            loading={updatingStatus === key}
+                                        >
+                                            {label}
+                                        </Button>
+                                    );
+                                })}
+                                {canRestock(selectedOrder) && (
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={() => restockOrder(selectedOrder._id)}
+                                        disabled={isRestocking || updatingId === selectedOrder._id}
+                                        loading={isRestocking}
+                                    >
+                                        Restore stock
+                                    </Button>
+                                )}
+                            </div>
+                        </section>
                     </div>
-                </div>
-            )}
+                )}
+            </Modal>
         </div>
     );
 };

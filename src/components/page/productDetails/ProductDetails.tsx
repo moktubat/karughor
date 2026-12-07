@@ -1,21 +1,21 @@
 'use client';
 
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
 import Image from 'next/image';
 import { useParams, useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 import {
     FaShoppingCart, FaStar,
-    FaChevronLeft, FaChevronRight, FaCheck,
+    FaChevronLeft, FaChevronRight, FaCheck, FaMoneyBillWave, FaTruck, FaHandHoldingHeart, FaArrowRight,
 } from 'react-icons/fa';
-import { MdKeyboardArrowRight } from 'react-icons/md';
 import { ProductCard } from '@/components/common/ProductCard';
 import { useLikedProducts } from '@/hooks/useLikedProducts';
 import { useCartStore } from '@/store/cartStore';
 import categoryDefaults from '@/lib/categoryDefaults';
 import Link from 'next/link';
 import { categoryService } from '@/lib/categoryService';
+import { Breadcrumbs, Button, LinkButton, Badge, Skeleton, EmptyState, cn } from '@/components/ui';
 
 type ProductDetailsTabsProps = {
     specifications: Record<string, string>;
@@ -38,73 +38,102 @@ const ProductDetailsTabs: React.FC<ProductDetailsTabsProps> = ({
     ].filter(t => t.show);
 
     const [activeTab, setActiveTab] = useState(tabs[0]?.id || 'specs');
+    const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+    // Arrow keys move between tabs (WAI-ARIA tabs pattern).
+    const onTabKeyDown = (e: React.KeyboardEvent, index: number) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        e.preventDefault();
+        const next = (index + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+        setActiveTab(tabs[next].id);
+        tabRefs.current[next]?.focus();
+    };
+
+    const specEntries = Object.entries(specifications);
 
     return (
-        <section className="mt-16 md:mt-20">
-            <h2 className="text-2xl md:text-3xl font-semibold text-[#0B0F0E] mb-6">
+        <section className="mt-14 md:mt-20">
+            <h2 className="text-xl md:text-2xl font-semibold tracking-tight text-ink mb-5">
                 Product Details
             </h2>
-            <div className="flex gap-1 border-b border-[#E4E9EE] mb-0">
-                {tabs.map(tab => (
-                    <button
-                        key={tab.id}
-                        onClick={() => setActiveTab(tab.id)}
-                        className={`px-5 py-3 text-sm font-semibold rounded-t-lg transition-all -mb-px border border-b-0 ${activeTab === tab.id
-                            ? 'bg-white border-[#E4E9EE] text-[#C85A3A]'
-                            : 'bg-transparent border-transparent text-[#818B9C] hover:text-[#0B0F0E]'
-                            }`}
-                    >
-                        {tab.label}
-                    </button>
-                ))}
+            <div role="tablist" aria-label="Product details" className="flex gap-1 border-b border-line overflow-x-auto scroll-thin">
+                {tabs.map((tab, i) => {
+                    const active = activeTab === tab.id;
+                    return (
+                        <button
+                            key={tab.id}
+                            ref={(el) => { tabRefs.current[i] = el; }}
+                            role="tab"
+                            id={`tab-${tab.id}`}
+                            aria-selected={active}
+                            aria-controls={`panel-${tab.id}`}
+                            tabIndex={active ? 0 : -1}
+                            onClick={() => setActiveTab(tab.id)}
+                            onKeyDown={(e) => onTabKeyDown(e, i)}
+                            className={cn(
+                                'relative h-11 px-4 text-sm font-semibold whitespace-nowrap transition-colors duration-150',
+                                active ? 'text-brand' : 'text-muted hover:text-ink',
+                            )}
+                        >
+                            {tab.label}
+                            <span aria-hidden className={cn('absolute inset-x-3 -bottom-px h-0.5 rounded-full transition-colors duration-200', active ? 'bg-brand' : 'bg-transparent')} />
+                        </button>
+                    );
+                })}
             </div>
-            <div className="border border-[#E4E9EE] rounded-b-xl rounded-tr-xl bg-white p-6 md:p-8">
+            <div
+                role="tabpanel"
+                id={`panel-${activeTab}`}
+                aria-labelledby={`tab-${activeTab}`}
+                key={activeTab}
+                className="pt-6 animate-fade-in"
+            >
                 {activeTab === 'specs' && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12">
-                        {Object.entries(specifications).map(([key, val], i) => (
-                            <div key={key} className={`flex items-start gap-4 py-4 ${i < Object.keys(specifications).length - (Object.keys(specifications).length % 2 === 0 ? 2 : 1)
+                    <dl className="grid grid-cols-1 md:grid-cols-2 gap-x-12 rounded-card border border-line px-5">
+                        {specEntries.map(([key, val], i) => (
+                            <div key={key} className={`flex items-start gap-4 py-3.5 ${i < specEntries.length - (specEntries.length % 2 === 0 ? 2 : 1)
                                 ? 'border-b border-[#F0F0F0]'
-                                : ''
+                                : 'max-md:border-b max-md:border-[#F0F0F0] max-md:last:border-0'
                                 }`}>
-                                <span className="text-sm text-[#818B9C] w-36 shrink-0 pt-0.5">{key.replace(/_/g, ' ')}</span>
-                                <span className="text-sm font-semibold text-[#0B0F0E]">{val}</span>
+                                <dt className="text-sm text-muted w-36 shrink-0 capitalize">{key.replace(/_/g, ' ')}</dt>
+                                <dd className="text-sm font-medium text-ink">{val}</dd>
                             </div>
                         ))}
-                    </div>
+                    </dl>
                 )}
                 {activeTab === 'inbox' && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {inTheBox.map((item, i) => (
-                            <div key={i} className="flex items-center gap-3 bg-[#F7F7F7] rounded-lg px-4 py-3">
-                                <div className="w-6 h-6 rounded-full bg-[#C85A3A]/10 flex items-center justify-center shrink-0">
-                                    <FaCheck className="text-[#C85A3A] w-3 h-3" />
-                                </div>
-                                <span className="text-sm font-medium text-[#0B0F0E]">{item}</span>
-                            </div>
+                            <li key={i} className="flex items-center gap-3 rounded-control bg-canvas px-4 py-3">
+                                <span className="w-6 h-6 rounded-full bg-brand/10 flex items-center justify-center shrink-0">
+                                    <FaCheck className="text-brand w-3 h-3" />
+                                </span>
+                                <span className="text-sm font-medium text-ink">{item}</span>
+                            </li>
                         ))}
-                    </div>
+                    </ul>
                 )}
                 {activeTab === 'care' && (
-                    <div className="flex flex-col gap-3">
+                    <ol className="flex flex-col">
                         {careInstructions.map((item, i) => (
-                            <div key={i} className="flex items-start gap-4 py-3 border-b border-[#F0F0F0] last:border-0">
-                                <div className="w-7 h-7 rounded-full bg-[#C85A3A]/10 flex items-center justify-center shrink-0 mt-0.5">
-                                    <span className="text-xs font-bold text-[#C85A3A]">{i + 1}</span>
-                                </div>
-                                <span className="text-sm text-[#0B0F0E] leading-relaxed">{item}</span>
-                            </div>
+                            <li key={i} className="flex items-start gap-4 py-3 border-b border-[#F0F0F0] last:border-0">
+                                <span className="w-7 h-7 rounded-full bg-brand/10 flex items-center justify-center shrink-0">
+                                    <span className="text-xs font-bold text-brand">{i + 1}</span>
+                                </span>
+                                <span className="text-sm text-ink leading-relaxed pt-1">{item}</span>
+                            </li>
                         ))}
-                    </div>
+                    </ol>
                 )}
                 {activeTab === 'highlights' && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         {highlights.map((item, i) => (
-                            <div key={i} className="flex items-start gap-3 p-4 rounded-xl border border-[#E4E9EE] hover:border-[#C85A3A]/30 hover:bg-[#C85A3A]/5 transition-all">
-                                <div className="w-2 h-2 rounded-full bg-[#C85A3A] shrink-0 mt-1.5" />
-                                <span className="text-sm text-[#0B0F0E] leading-relaxed">{item}</span>
-                            </div>
+                            <li key={i} className="flex items-start gap-3 p-4 rounded-card border border-line">
+                                <span aria-hidden className="w-2 h-2 rounded-full bg-brand shrink-0 mt-1.5" />
+                                <span className="text-sm text-ink leading-relaxed">{item}</span>
+                            </li>
                         ))}
-                    </div>
+                    </ul>
                 )}
             </div>
         </section>
@@ -235,15 +264,17 @@ const ProductDetails: React.FC = () => {
 
     if (isLoading) {
         return (
-            <div className="bg-white w-full py-12">
-                <div className="max-w-300 mx-auto px-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-10 mt-8">
-                        <div className="aspect-square bg-gray-100 rounded-lg animate-pulse" />
+            <div className="bg-surface w-full py-8 md:py-10" aria-busy="true">
+                <div className="max-w-300 mx-auto px-4 sm:px-6 xl:px-0">
+                    <Skeleton className="h-4 w-64" />
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12 mt-8">
+                        <Skeleton className="aspect-square w-full rounded-card" />
                         <div className="flex flex-col gap-4">
-                            <div className="h-8 bg-gray-100 rounded animate-pulse w-3/4" />
-                            <div className="h-5 bg-gray-100 rounded animate-pulse w-1/4" />
-                            <div className="h-10 bg-gray-100 rounded animate-pulse w-1/3" />
-                            <div className="h-24 bg-gray-100 rounded animate-pulse" />
+                            <Skeleton className="h-9 w-3/4" />
+                            <Skeleton className="h-5 w-1/4" />
+                            <Skeleton className="h-10 w-1/3" />
+                            <Skeleton className="h-24 w-full" />
+                            <Skeleton className="h-12 w-full" />
                         </div>
                     </div>
                 </div>
@@ -253,15 +284,13 @@ const ProductDetails: React.FC = () => {
 
     if (error || !product) {
         return (
-            <div className="bg-white w-full py-32 text-center">
-                <p className="text-4xl mb-4">😕</p>
-                <p className="text-xl font-semibold text-[#0B0F0E]">Product not found</p>
-                <button
-                    onClick={() => router.push('/products')}
-                    className="mt-6 px-6 py-2.5 bg-[#C85A3A] text-white rounded-lg text-sm font-medium hover:bg-[#A84830] transition-colors"
-                >
-                    Browse Products
-                </button>
+            <div className="bg-surface w-full py-20">
+                <EmptyState
+                    icon={<FaShoppingCart />}
+                    title="Product not found"
+                    description="It may have been removed or is no longer available."
+                    action={<Button onClick={() => router.push('/products')}>Browse Products</Button>}
+                />
             </div>
         );
     }
@@ -271,157 +300,175 @@ const ProductDetails: React.FC = () => {
     const discount = originalPrice && salePrice < originalPrice
         ? Math.round(((originalPrice - salePrice) / originalPrice) * 100)
         : null;
+    const outOfStock = product.stock === 0;
+
+    const navBtn = 'absolute top-1/2 -translate-y-1/2 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-surface/90 text-ink-soft shadow-raised ring-1 ring-line transition-colors hover:text-brand disabled:opacity-30 disabled:cursor-not-allowed';
 
     return (
-        <div className="bg-white w-full py-12 md:pt-10 md:pb-20">
-            <div className="max-w-300 mx-auto px-4 md:px-0">
+        <div className="bg-surface w-full pt-5 pb-14 md:pt-8 md:pb-20">
+            <div className="max-w-300 mx-auto px-4 sm:px-6 xl:px-0">
 
-                <nav className="flex items-center gap-2 text-sm md:text-base font-medium text-[#818B9C] select-none flex-wrap">
-                    <Link href="/" className="text-[#C85A3A] hover:underline">Home</Link>
-                    <MdKeyboardArrowRight />
-                    <Link href="/products" className="text-[#C85A3A] hover:underline">Products</Link>
-                    {product.category && (
-                        <>
-                            <MdKeyboardArrowRight />
-                            <Link
-                                href={`/products?category=${categorySlug}`}
-                                className="text-[#C85A3A] hover:underline capitalize"
-                            >
-                                {product.category.replace(/-/g, ' ')}
-                            </Link>
-                        </>
-                    )}
-                    <MdKeyboardArrowRight />
-                    <span className="text-[#0B0F0E] font-semibold line-clamp-1">{product.name}</span>
-                </nav>
+                <Breadcrumbs
+                    items={[
+                        { label: 'Home', href: '/' },
+                        { label: 'Products', href: '/products' },
+                        ...(product.category ? [{ label: product.category.replace(/-/g, ' '), href: `/products?category=${categorySlug}` }] : []),
+                        { label: product.name },
+                    ]}
+                />
 
-                <section className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-10 mt-8">
+                <section className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-12 mt-6">
                     <div
-                        className="flex flex-col gap-4"
+                        className="flex flex-col gap-3 md:sticky md:top-24 self-start rounded-card"
                         onKeyDown={handleKeyDown}
                         tabIndex={0}
                         role="region"
                         aria-label="Product images"
                     >
-                        <div className="relative w-full h-87.5 md:h-125 lg:h-150 bg-[#F6F6F6] rounded-lg flex items-center justify-center overflow-hidden">
+                        <div className="relative w-full aspect-square bg-canvas rounded-card flex items-center justify-center overflow-hidden">
                             {images.length > 1 && (
                                 <button
+                                    type="button"
                                     onClick={prevImage}
                                     disabled={currentImageIndex === 0}
-                                    className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 flex items-center justify-center cursor-pointer z-10 hover:text-[#C85A3A] hover:shadow-md transition-all disabled:opacity-30"
+                                    className={cn(navBtn, 'left-3')}
                                     aria-label="Previous image"
                                 >
-                                    <FaChevronLeft />
+                                    <FaChevronLeft className="h-3.5 w-3.5" />
                                 </button>
                             )}
 
                             <Image
+                                key={images[currentImageIndex]}
                                 src={images[currentImageIndex]}
                                 alt={product.name}
                                 fill
-                                className="object-contain select-none"
+                                className="object-contain select-none animate-fade-in"
                                 sizes="(max-width: 768px) 100vw, 50vw"
                                 priority
                             />
 
                             {discount && (
-                                <div className="absolute top-4 left-0 bg-red-600 text-white px-3 py-1.5 rounded-r-lg text-sm font-semibold">
+                                <span className="absolute top-3 left-3 rounded-full bg-red-600 text-white px-2.5 py-1 text-xs font-semibold shadow-card">
                                     {discount}% Off
-                                </div>
+                                </span>
                             )}
-                            {product.stock === 0 && (
-                                <div className="absolute inset-0 bg-black/40 flex items-center justify-center rounded-lg">
-                                    <span className="bg-white text-[#0B0F0E] font-semibold px-4 py-2 rounded-lg">
+                            {outOfStock && (
+                                <div className="absolute inset-0 bg-ink/40 flex items-center justify-center">
+                                    <span className="bg-surface text-ink font-semibold px-4 py-2 rounded-control shadow-raised">
                                         Out of Stock
                                     </span>
                                 </div>
                             )}
                             {images.length > 1 && (
                                 <button
+                                    type="button"
                                     onClick={nextImage}
                                     disabled={currentImageIndex === images.length - 1}
-                                    className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 flex items-center justify-center cursor-pointer z-10 hover:text-[#C85A3A] hover:shadow-md transition-all disabled:opacity-30"
+                                    className={cn(navBtn, 'right-3')}
                                     aria-label="Next image"
                                 >
-                                    <FaChevronRight />
+                                    <FaChevronRight className="h-3.5 w-3.5" />
                                 </button>
                             )}
                         </div>
 
                         {images.length > 1 && (
-                            <div className="flex gap-2 md:gap-3 w-full overflow-hidden">
+                            <div className="grid grid-cols-5 gap-2 md:gap-3 w-full">
                                 {images.map((img, index) => (
-                                    <div
+                                    <button
                                         key={index}
+                                        type="button"
                                         onClick={() => setCurrentImageIndex(index)}
-                                        className={`relative flex-1 min-w-0 aspect-square bg-[#F6F6F6] rounded-lg border-2 cursor-pointer overflow-hidden transition-all ${index === currentImageIndex
-                                            ? 'border-[#C85A3A]'
-                                            : 'border-transparent hover:border-[#C85A3A]'
-                                            }`}
+                                        aria-label={`Show image ${index + 1}`}
+                                        aria-current={index === currentImageIndex ? 'true' : undefined}
+                                        className={cn(
+                                            'relative aspect-square bg-canvas rounded-control overflow-hidden ring-2 transition-[box-shadow,opacity] duration-150',
+                                            index === currentImageIndex ? 'ring-brand' : 'ring-transparent opacity-80 hover:opacity-100 hover:ring-line-strong',
+                                        )}
                                     >
                                         <Image
                                             src={img}
                                             alt={`${product.name} ${index + 1}`}
                                             fill
+                                            sizes="96px"
                                             className="object-cover"
                                         />
-                                    </div>
+                                    </button>
                                 ))}
                             </div>
                         )}
                     </div>
 
-                    <div className="flex flex-col gap-4">
-                        <h1 className="text-3xl md:text-4xl font-semibold leading-tight text-[#0B0F0E]">
-                            {product.name}
-                        </h1>
-                        <div className="flex items-center gap-2">
-                            <FaStar className="text-[#FFA500] w-5 h-5" />
-                            <span className="text-lg font-semibold text-[#0B0F0E]">4.8</span>
-                            <span className="text-[#818B9C]">·</span>
-                            <span className={`text-sm font-medium px-2 py-0.5 rounded-full ${product.stock > 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
-                                }`}>
-                                {product.stock > 0 ? `In Stock (${product.stock})` : 'Out of Stock'}
-                            </span>
+                    <div className="flex flex-col gap-5">
+                        <div>
+                            <h1 className="text-2xl sm:text-3xl md:text-4xl font-semibold leading-tight tracking-tight text-ink">
+                                {product.name}
+                            </h1>
+                            <div className="mt-3 flex flex-wrap items-center gap-3">
+                                <span className="flex items-center gap-1.5">
+                                    <FaStar className="text-[#FFA500] w-4 h-4" aria-hidden />
+                                    <span className="text-sm font-semibold text-ink">4.8</span>
+                                </span>
+                                <span aria-hidden className="h-4 w-px bg-line" />
+                                <Badge tone={product.stock > 0 ? 'success' : 'danger'} dot>
+                                    {product.stock > 0 ? `In Stock (${product.stock})` : 'Out of Stock'}
+                                </Badge>
+                            </div>
                         </div>
-                        <div className="flex items-center gap-4">
-                            <span className="text-3xl md:text-4xl font-semibold text-[#C85A3A]">
+
+                        <div className="flex flex-wrap items-baseline gap-3">
+                            <span className="text-3xl md:text-4xl font-semibold text-brand tabular-nums">
                                 ৳{salePrice}
                             </span>
                             {originalPrice && (
-                                <span className="text-xl text-[#818B9C] line-through">৳{originalPrice}</span>
+                                <span className="text-lg text-muted line-through tabular-nums">৳{originalPrice}</span>
                             )}
-                            {discount && (
-                                <span className="bg-red-100 text-red-600 text-sm font-semibold px-2 py-1 rounded">
-                                    {discount}% OFF
-                                </span>
-                            )}
+                            {discount && <Badge tone="danger">{discount}% OFF</Badge>}
                         </div>
-                        <p className="text-base text-[#818B9C] leading-relaxed">{product.description}</p>
+
+                        <p className="text-[15px] text-ink-soft leading-relaxed whitespace-pre-line">{product.description}</p>
                         {product.brand && (
-                            <p className="text-sm text-[#818B9C]">
-                                Brand: <span className="font-semibold text-[#0B0F0E]">{product.brand}</span>
+                            <p className="text-sm text-muted">
+                                Brand: <span className="font-semibold text-ink">{product.brand}</span>
                             </p>
                         )}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-                            <button
-                                onClick={handleBuyNow}
-                                disabled={product.stock === 0}
-                                className="px-8 py-4 bg-[#C85A3A] text-white rounded-lg text-lg font-semibold transition-all hover:bg-[#A84830] hover:-translate-y-0.5 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                            <Button size="lg" onClick={handleBuyNow} disabled={outOfStock} className="text-base">
                                 Buy Now
-                            </button>
-                            <button
+                            </Button>
+                            <Button
+                                size="lg"
+                                variant="outline"
                                 onClick={handleAddToCart}
-                                disabled={product.stock === 0}
-                                className={`px-8 py-4 rounded-lg text-lg font-semibold flex items-center justify-center gap-2 transition-all hover:-translate-y-0.5 hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed ${addedToCart
-                                    ? 'bg-green-500 text-white border border-green-500'
-                                    : 'bg-white text-[#C85A3A] border border-[#C85A3A] hover:bg-[#C85A3A] hover:text-white'
-                                    }`}
+                                disabled={outOfStock}
+                                className={cn('text-base', addedToCart && 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-600 hover:border-emerald-600')}
+                                leftIcon={addedToCart ? <FaCheck className="h-4 w-4" /> : <FaShoppingCart className="h-4 w-4" />}
                             >
-                                {addedToCart ? <><FaCheck /> Added!</> : <><FaShoppingCart /> Add to Cart</>}
-                            </button>
+                                {addedToCart ? 'Added!' : 'Add to Cart'}
+                            </Button>
                         </div>
+                        {addedToCart && (
+                            <p className="text-sm text-emerald-700 animate-fade-in" role="status">
+                                Added to your cart. <Link href="/cart" className="font-semibold underline underline-offset-2">View cart</Link>
+                            </p>
+                        )}
+
+                        <ul className="grid gap-3 rounded-card border border-line p-4 text-sm">
+                            <li className="flex items-start gap-3">
+                                <FaMoneyBillWave className="mt-0.5 h-4 w-4 text-brand shrink-0" aria-hidden />
+                                <span><span className="font-medium text-ink">Cash on Delivery</span><span className="block text-muted">Pay when your order arrives. No advance payment.</span></span>
+                            </li>
+                            <li className="flex items-start gap-3">
+                                <FaTruck className="mt-0.5 h-4 w-4 text-brand shrink-0" aria-hidden />
+                                <span><span className="font-medium text-ink">Delivery across Bangladesh</span><span className="block text-muted">Inside Dhaka 1–3 days · Outside Dhaka 3–5 days</span></span>
+                            </li>
+                            <li className="flex items-start gap-3">
+                                <FaHandHoldingHeart className="mt-0.5 h-4 w-4 text-brand shrink-0" aria-hidden />
+                                <span><span className="font-medium text-ink">Handmade</span><span className="block text-muted">Slight natural variations make every piece unique.</span></span>
+                            </li>
+                        </ul>
                     </div>
                 </section>
 
@@ -436,17 +483,14 @@ const ProductDetails: React.FC = () => {
                 )}
 
                 {relatedProducts.length > 0 && (
-                    <section className="mt-16 md:mt-20">
-                        <div className="flex justify-between items-center mb-8 gap-4 flex-wrap">
-                            <h2 className="text-3xl md:text-4xl font-semibold text-[#0B0F0E]">Related Products</h2>
-                            <Link
-                                href={`/products?category=${product.category}`}
-                                className="px-4 py-2 bg-transparent text-[#C85A3A] border border-[#C85A3A] rounded-lg text-base font-semibold hover:bg-[#C85A3A] hover:text-white transition-all"
-                            >
-                                View All
-                            </Link>
+                    <section className="mt-14 md:mt-20">
+                        <div className="flex justify-between items-end mb-6 gap-4 flex-wrap">
+                            <h2 className="text-xl md:text-2xl font-semibold tracking-tight text-ink">Related Products</h2>
+                            <LinkButton href={`/products?category=${product.category}`} variant="secondary" size="sm">
+                                View All <FaArrowRight className="h-3 w-3" />
+                            </LinkButton>
                         </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
                             {relatedProducts.map((p: any) => (
                                 <ProductCard
                                     key={p._id}

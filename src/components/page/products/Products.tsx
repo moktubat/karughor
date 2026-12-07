@@ -4,13 +4,13 @@ import { ProductCard } from '@/components/common/ProductCard';
 import { useLikedProducts } from '@/hooks/useLikedProducts';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { MdKeyboardArrowRight, MdChevronLeft, MdChevronRight } from 'react-icons/md';
-import { FaTimes } from 'react-icons/fa';
+import { MdChevronLeft, MdChevronRight } from 'react-icons/md';
+import { FaTimes, FaSearch } from 'react-icons/fa';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { categoryService } from '@/lib/categoryService';
 import { STATIC_CATEGORIES } from '@/lib/staticCategories';
-import Link from 'next/link';
 import api from '@/lib/api';
+import { Breadcrumbs, Button, Select, Skeleton, EmptyState, cn } from '@/components/ui';
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
 
@@ -190,163 +190,124 @@ const Products = () => {
             ? `${activeCatLabel}`
             : 'All Products';
 
+    const chip = (active: boolean) => cn(
+        'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium whitespace-nowrap ring-1 ring-inset transition-colors duration-150',
+        active ? 'bg-ink text-white ring-ink' : 'bg-surface text-ink-soft ring-line hover:ring-line-strong hover:text-ink',
+    );
+    const pageBtn = 'inline-flex h-10 min-w-10 items-center justify-center rounded-control border text-sm font-semibold transition-colors duration-150 disabled:opacity-40 disabled:cursor-not-allowed';
+
     return (
-        <div className="bg-white pt-4 md:pt-8 pb-10 md:pb-20">
-            <div className="max-w-300 mx-auto px-4 md:px-0">
+        <div className="bg-surface pt-5 md:pt-8 pb-12 md:pb-20">
+            <div className="max-w-300 mx-auto px-4 sm:px-6 xl:px-0">
 
-                {/* Breadcrumb */}
-                <nav className="flex items-center gap-2 text-[#818B9C]" aria-label="Breadcrumb">
-                    <Link href="/" className="text-[#C85A3A] font-medium hover:underline">
-                        Home
-                    </Link>
-                    <MdKeyboardArrowRight className="text-[#818B9C]" />
-                    {urlCategory ? (
-                        <>
-                            <Link href="/products" className="text-[#C85A3A] font-medium hover:underline">
-                                Products
-                            </Link>
-                            <MdKeyboardArrowRight className="text-[#818B9C]" />
-                            <span className="text-[#0B0F0E] font-semibold capitalize">
-                                {activeCatLabel || urlCategory.replace(/-/g, ' ')}
-                            </span>
-                        </>
-                    ) : (
-                        <span className="text-[#0B0F0E] font-semibold">Products</span>
-                    )}
-                </nav>
+                <Breadcrumbs
+                    items={urlCategory
+                        ? [{ label: 'Home', href: '/' }, { label: 'Products', href: '/products' }, { label: activeCatLabel || urlCategory.replace(/-/g, ' ') }]
+                        : [{ label: 'Home', href: '/' }, { label: 'Products' }]}
+                />
 
-                <div className="mt-1">
-                    <div className="flex items-center justify-between gap-4 flex-wrap">
-                        <div className="flex items-center gap-3 flex-wrap">
-                            <h1 className="text-2xl font-semibold mb-0.5">
-                                {headingText}
-                                {isFetching && !productsLoading && (
-                                    <span className="ml-3 text-sm font-normal text-[#818B9C] animate-pulse">
-                                        Refreshing…
-                                    </span>
-                                )}
-                            </h1>
-
-                            {urlSearch && (
-                                <button
-                                    onClick={handleClearSearch}
-                                    className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-[#C85A3A] border border-[#C85A3A] rounded-full hover:bg-[#C85A3A] hover:text-white transition-all group"
-                                    aria-label="Clear search"
-                                >
-                                    <FaTimes className="w-3 h-3" />
-                                    Clear search
-                                </button>
-                            )}
-                        </div>
-
-                        {productsData?.pagination && (
-                            <p className="text-sm text-[#818B9C]">
-                                {productsData.pagination.total} products
-                            </p>
+                <div className="mt-3 flex items-end justify-between gap-4 flex-wrap">
+                    <div className="flex items-center gap-3 flex-wrap min-w-0">
+                        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-ink break-words">
+                            {headingText}
+                        </h1>
+                        {urlSearch && (
+                            <button
+                                type="button"
+                                onClick={handleClearSearch}
+                                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-brand-soft px-3 text-sm font-medium text-brand-strong ring-1 ring-inset ring-brand/20 transition-colors hover:bg-brand hover:text-white"
+                                aria-label="Clear search"
+                            >
+                                <FaTimes className="w-3 h-3" />
+                                Clear search
+                            </button>
                         )}
                     </div>
 
-                    <div className="flex justify-between gap-8 flex-wrap items-start mt-3">
-                        <div className="flex-1">
-                            <div className="flex flex-wrap gap-y-3 gap-x-6">
-                                <button
-                                    onClick={() => handleCategoryClick('')}
-                                    className={`text-sm font-medium transition-colors ${!urlCategory
-                                        ? 'text-[#C85A3A] underline underline-offset-4'
-                                        : 'text-[#0B0F0E] hover:text-[#C85A3A]'
-                                        }`}
-                                >
-                                    All Products
-                                    {totalAll > 0 && (
-                                        <span className="text-[#818B9C] font-normal ml-1">
-                                            ({totalAll})
-                                        </span>
-                                    )}
-                                </button>
+                    <p className="text-sm text-muted tabular-nums" aria-live="polite">
+                        {isFetching && !productsLoading
+                            ? 'Refreshing…'
+                            : productsData?.pagination && `${productsData.pagination.total} products`}
+                    </p>
+                </div>
 
-                                {categories.map((cat: any) => {
-                                    const count = getCategoryCount(cat.slug);
-                                    return (
-                                        <button
-                                            key={cat._id}
-                                            onClick={() => handleCategoryClick(cat.slug)}
-                                            className={`text-sm font-medium transition-colors text-left ${urlCategory === cat.slug
-                                                ? 'text-[#C85A3A] underline underline-offset-4'
-                                                : 'text-[#0B0F0E] hover:text-[#C85A3A]'
-                                                }`}
-                                        >
-                                            {cat.name}
-                                            {count > 0 && (
-                                                <span className="text-[#818B9C] font-normal ml-1">
-                                                    ({count})
-                                                </span>
-                                            )}
-                                        </button>
-                                    );
-                                })}
-                            </div>
+                {/* Filters */}
+                <div className="mt-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between border-y border-line py-3">
+                    <div className="-mx-4 px-4 sm:mx-0 sm:px-0 overflow-x-auto scroll-thin">
+                        <div className="flex gap-2 lg:flex-wrap" role="group" aria-label="Filter by category">
+                            <button type="button" onClick={() => handleCategoryClick('')} aria-pressed={!urlCategory} className={chip(!urlCategory)}>
+                                All Products
+                                {totalAll > 0 && <span className="opacity-70 tabular-nums">({totalAll})</span>}
+                            </button>
+                            {categories.map((cat: any) => {
+                                const count = getCategoryCount(cat.slug);
+                                const active = urlCategory === cat.slug;
+                                return (
+                                    <button key={cat._id} type="button" onClick={() => handleCategoryClick(cat.slug)} aria-pressed={active} className={chip(active)}>
+                                        {cat.name}
+                                        {count > 0 && <span className="opacity-70 tabular-nums">({count})</span>}
+                                    </button>
+                                );
+                            })}
                         </div>
+                    </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
-                            <label htmlFor="sort-select" className="text-[#818B9C] text-sm whitespace-nowrap">
-                                Sort By:
-                            </label>
-                            <select
-                                id="sort-select"
-                                value={sortBy}
-                                onChange={(e) => handleSortChange(e.target.value)}
-                                className="py-2.5 px-4 rounded-lg border border-[#E4E9EE] bg-white cursor-pointer focus:outline-none focus:border-[#C85A3A] focus:ring-2 focus:ring-[#C85A3A]/20 text-sm"
-                            >
-                                {SORT_OPTIONS.map((o) => (
-                                    <option key={o.value} value={o.value}>
-                                        {o.label}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                        <label htmlFor="sort-select" className="text-muted text-sm whitespace-nowrap">
+                            Sort By:
+                        </label>
+                        <Select
+                            id="sort-select"
+                            value={sortBy}
+                            onChange={(e) => handleSortChange(e.target.value)}
+                            className="h-10 py-0 text-sm min-w-48"
+                        >
+                            {SORT_OPTIONS.map((o) => (
+                                <option key={o.value} value={o.value}>
+                                    {o.label}
+                                </option>
+                            ))}
+                        </Select>
                     </div>
                 </div>
 
                 {/* Product grid */}
-                <div className="mt-8">
+                <div className="mt-6 sm:mt-8">
                     {productsLoading ? (
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
                             {Array.from({ length: ITEMS_PER_PAGE }).map((_, i) => (
-                                <div key={i} className="h-72 bg-gray-100 rounded-lg animate-pulse" />
+                                <div key={i} className="rounded-card border border-line overflow-hidden">
+                                    <Skeleton className="aspect-square w-full rounded-none" />
+                                    <div className="p-4 space-y-2"><Skeleton className="h-4 w-3/4" /><Skeleton className="h-4 w-1/3" /></div>
+                                </div>
                             ))}
                         </div>
                     ) : products.length === 0 ? (
-                        <div className="text-center py-24 text-[#818B9C]">
-                            <p className="text-5xl mb-4">🔍</p>
-                            <p className="text-xl font-semibold text-[#0B0F0E]">No products found</p>
-                            <p className="text-sm mt-2">
-                                {urlSearch
-                                    ? `No results for "${urlSearch}"`
-                                    : 'Try a different category or search term'}
-                            </p>
-                            <div className="flex gap-3 justify-center mt-6 flex-wrap">
-                                {urlSearch && (
-                                    <button
-                                        onClick={handleClearSearch}
-                                        className="flex items-center gap-2 px-6 py-2.5 border border-[#C85A3A] text-[#C85A3A] rounded-lg text-sm font-medium hover:bg-[#C85A3A] hover:text-white transition-colors"
-                                    >
-                                        <FaTimes className="w-3 h-3" />
-                                        Clear search
-                                    </button>
-                                )}
-                                <button
-                                    onClick={() => handleCategoryClick('')}
-                                    className="px-6 py-2.5 bg-[#C85A3A] text-white rounded-lg text-sm font-medium hover:bg-[#A84830] transition-colors"
-                                >
-                                    Browse all products
-                                </button>
-                            </div>
-                        </div>
+                        <EmptyState
+                            className="py-20"
+                            icon={<FaSearch />}
+                            title="No products found"
+                            description={urlSearch
+                                ? `No results for "${urlSearch}"`
+                                : 'Try a different category or search term'}
+                            action={
+                                <div className="flex gap-3 justify-center flex-wrap">
+                                    {urlSearch && (
+                                        <Button variant="outline" onClick={handleClearSearch} leftIcon={<FaTimes className="w-3 h-3" />}>
+                                            Clear search
+                                        </Button>
+                                    )}
+                                    <Button onClick={() => handleCategoryClick('')}>Browse all products</Button>
+                                </div>
+                            }
+                        />
                     ) : (
                         <>
                             <div
-                                className={`grid grid-cols-1 md:grid-cols-4 gap-5 transition-opacity duration-200 ${isFetching && !productsLoading ? 'opacity-60' : 'opacity-100'
-                                    }`}
+                                className={cn(
+                                    'grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5 transition-opacity duration-200',
+                                    isFetching && !productsLoading ? 'opacity-60' : 'opacity-100',
+                                )}
                             >
                                 {products.map((product: any) => (
                                     <ProductCard
@@ -368,14 +329,15 @@ const Products = () => {
                             </div>
 
                             {totalPages > 1 && (
-                                <div className="mt-12 flex justify-center items-center gap-3 select-none" aria-label="pagination">
+                                <nav className="mt-12 flex justify-center items-center gap-2 select-none flex-wrap" aria-label="pagination">
                                     <button
+                                        type="button"
                                         onClick={() => goToPage(urlPage - 1)}
                                         disabled={urlPage === 1}
                                         aria-label="Previous page"
-                                        className="flex items-center justify-center p-1.5 w-8 h-8 bg-transparent border border-[#C85A3A] rounded-md cursor-pointer font-semibold text-sm transition-all duration-200 hover:bg-[#C85A3A] hover:text-white disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent disabled:text-[#C85A3A]"
+                                        className={cn(pageBtn, 'border-line text-ink-soft hover:bg-canvas')}
                                     >
-                                        <MdChevronLeft className="w-4 h-4" />
+                                        <MdChevronLeft className="w-5 h-5" />
                                     </button>
 
                                     {Array.from({ length: totalPages }).map((_, i) => {
@@ -384,16 +346,18 @@ const Products = () => {
                                         const isEdge = page === 1 || page === totalPages;
                                         if (!isNearCurrent && !isEdge) {
                                             if (page === 2 || page === totalPages - 1) {
-                                                return <span key={page} className="text-[#818B9C] text-sm">…</span>;
+                                                return <span key={page} className="px-1 text-muted text-sm">…</span>;
                                             }
                                             return null;
                                         }
+                                        const current = page === urlPage;
                                         return (
                                             <button
                                                 key={page}
+                                                type="button"
                                                 onClick={() => goToPage(page)}
-                                                aria-current={page === urlPage ? 'page' : undefined}
-                                                className={`border border-[#C85A3A] rounded-md py-1.5 px-3 cursor-pointer font-semibold text-sm transition-all duration-200 hover:bg-[#C85A3A] hover:text-white ${page === urlPage ? 'bg-[#C85A3A] text-white' : 'bg-transparent text-[#0B0F0E]'}`}
+                                                aria-current={current ? 'page' : undefined}
+                                                className={cn(pageBtn, 'px-3 tabular-nums', current ? 'border-brand bg-brand text-white' : 'border-line text-ink hover:bg-canvas')}
                                             >
                                                 {page}
                                             </button>
@@ -401,14 +365,15 @@ const Products = () => {
                                     })}
 
                                     <button
+                                        type="button"
                                         onClick={() => goToPage(urlPage + 1)}
                                         disabled={urlPage === totalPages}
                                         aria-label="Next page"
-                                        className="flex items-center justify-center p-1.5 w-8 h-8 bg-transparent border border-[#C85A3A] rounded-md cursor-pointer font-semibold text-sm transition-all duration-200 hover:bg-[#C85A3A] hover:text-white disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent disabled:text-[#C85A3A]"
+                                        className={cn(pageBtn, 'border-line text-ink-soft hover:bg-canvas')}
                                     >
-                                        <MdChevronRight className="w-4 h-4" />
+                                        <MdChevronRight className="w-5 h-5" />
                                     </button>
-                                </div>
+                                </nav>
                             )}
                         </>
                     )}

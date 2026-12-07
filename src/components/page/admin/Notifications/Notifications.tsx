@@ -1,11 +1,15 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
 import {
-    FaBell, FaShoppingCart, FaExclamationTriangle, FaTimes, FaCheck, FaSpinner,
+    FaBell, FaShoppingCart, FaExclamationTriangle, FaTimes, FaCheck,
 } from 'react-icons/fa';
 import api from '@/lib/api';
+import {
+    Button, IconButton, Card, PageHeader, FilterTabs, EmptyState, Skeleton, cn,
+} from '@/components/ui';
 
 
 
@@ -29,6 +33,12 @@ function timeAgo(date: Date): string {
     const days = Math.floor(hrs / 24);
     return `${days} day${days !== 1 ? 's' : ''} ago`;
 }
+
+const TYPE_STYLE: Record<Notification['type'], { chip: string; icon: React.ReactNode; href: string; cta: string }> = {
+    new_order: { chip: 'bg-sky-50 text-sky-600', icon: <FaShoppingCart className="w-4 h-4" />, href: '/admin/orders', cta: 'View orders' },
+    low_stock: { chip: 'bg-amber-50 text-amber-600', icon: <FaExclamationTriangle className="w-4 h-4" />, href: '/admin/products', cta: 'Manage stock' },
+    cancellation: { chip: 'bg-red-50 text-red-600', icon: <FaTimes className="w-4 h-4" />, href: '/admin/orders', cta: 'View orders' },
+};
 
 const Notifications = () => {
     const [filter, setFilter] = useState<'all' | 'unread' | 'read'>('all');
@@ -129,109 +139,90 @@ const Notifications = () => {
     const markAllAsRead = () => setReadIds(new Set(notifications.map(n => n.id)));
     const deleteNotif = (id: string) => setDeletedIds(prev => new Set([...prev, id]));
 
-    const getIconBg = (type: string) => ({
-        new_order: 'bg-blue-50 text-blue-600',
-        low_stock: 'bg-orange-50 text-orange-600',
-        cancellation: 'bg-red-50 text-red-600',
-    }[type] || 'bg-gray-50 text-gray-600');
-
-    const getIcon = (type: string) => ({
-        new_order: <FaShoppingCart className="w-5 h-5" />,
-        low_stock: <FaExclamationTriangle className="w-5 h-5" />,
-        cancellation: <FaTimes className="w-5 h-5" />,
-    }[type] || <FaBell className="w-5 h-5" />);
-
     const isLoading = ordersLoading || stockLoading;
 
     return (
-        <div className="bg-[#F7F7F7] min-h-screen p-4">
-            <div className="max-w-300 mx-auto">
+        <div>
+            <PageHeader
+                title="Notifications"
+                description={isLoading ? 'Loading...' : `${unreadCount} unread notification${unreadCount !== 1 ? 's' : ''}`}
+                actions={unreadCount > 0 && (
+                    <Button variant="secondary" onClick={markAllAsRead} leftIcon={<FaCheck className="h-3.5 w-3.5" />}>
+                        Mark All as Read
+                    </Button>
+                )}
+            />
 
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-                    <div>
-                        <h1 className="text-3xl font-bold text-[#0B0F0E] mb-2">Notifications</h1>
-                        <p className="text-[#818B9C]">
-                            {isLoading ? 'Loading...' : `${unreadCount} unread notification${unreadCount !== 1 ? 's' : ''}`}
-                        </p>
-                    </div>
-                    {unreadCount > 0 && (
-                        <button
-                            onClick={markAllAsRead}
-                            className="flex items-center gap-2 px-6 py-3 bg-[#C85A3A] text-white rounded-lg font-semibold hover:bg-[#A84830] transition-all"
-                        >
-                            <FaCheck /> Mark All as Read
-                        </button>
-                    )}
-                </div>
+            <FilterTabs
+                className="mb-4"
+                label="Filter notifications"
+                value={filter}
+                onChange={setFilter}
+                options={[
+                    { value: 'all', label: 'All', count: notifications.length },
+                    { value: 'unread', label: 'Unread', count: unreadCount },
+                    { value: 'read', label: 'Read', count: notifications.length - unreadCount },
+                ]}
+            />
 
-                {/* Filter tabs */}
-                <div className="bg-white border border-[#E4E9EE] rounded-lg p-2 mb-6 inline-flex gap-2">
-                    {(['all', 'unread', 'read'] as const).map(f => (
-                        <button
-                            key={f}
-                            onClick={() => setFilter(f)}
-                            className={`px-6 py-2 rounded-md font-medium transition-all capitalize ${filter === f ? 'bg-[#C85A3A] text-white' : 'text-[#818B9C] hover:bg-[#F7F7F7]'}`}
-                        >
-                            {f} {f === 'all' ? `(${notifications.length})` : f === 'unread' ? `(${unreadCount})` : `(${notifications.length - unreadCount})`}
-                        </button>
-                    ))}
-                </div>
-
+            <Card className="overflow-hidden">
                 {isLoading ? (
-                    <div className="flex items-center justify-center py-20">
-                        <FaSpinner className="animate-spin w-8 h-8 text-[#C85A3A]" />
-                    </div>
+                    <ul className="divide-y divide-line">
+                        {Array.from({ length: 5 }).map((_, i) => (
+                            <li key={i} className="flex gap-4 p-4 sm:p-5">
+                                <Skeleton className="h-9 w-9 rounded-control" />
+                                <div className="flex-1 space-y-2"><Skeleton className="h-4 w-1/3" /><Skeleton className="h-3 w-2/3" /></div>
+                            </li>
+                        ))}
+                    </ul>
                 ) : filtered.length === 0 ? (
-                    <div className="bg-white border border-[#E4E9EE] rounded-lg p-16 text-center">
-                        <FaBell className="w-16 h-16 mx-auto mb-4 text-[#E4E9EE]" />
-                        <p className="text-[#818B9C]">No notifications</p>
-                        {(ordersData?.length === 0 && lowStockData?.length === 0) && (
-                            <p className="text-sm text-[#818B9C] mt-2">Notifications appear automatically when orders are placed or stock runs low.</p>
-                        )}
-                    </div>
+                    <EmptyState
+                        icon={<FaBell />}
+                        title={filter === 'unread' ? "You're all caught up" : 'No notifications'}
+                        description={(ordersData?.length === 0 && lowStockData?.length === 0)
+                            ? 'Notifications appear automatically when orders are placed or stock runs low.'
+                            : undefined}
+                    />
                 ) : (
-                    <div className="space-y-4">
-                        {filtered.map(n => (
-                            <div
-                                key={n.id}
-                                className={`bg-white border rounded-lg p-6 hover:shadow-md transition-all ${n.isRead ? 'border-[#E4E9EE]' : 'border-[#C85A3A] bg-[#FFF9F7]'}`}
-                            >
-                                <div className="flex items-start gap-4">
-                                    <div className={`p-3 rounded-lg shrink-0 ${getIconBg(n.type)}`}>
-                                        {getIcon(n.type)}
+                    <ul className="divide-y divide-line">
+                        {filtered.map(n => {
+                            const style = TYPE_STYLE[n.type];
+                            return (
+                                <li
+                                    key={n.id}
+                                    className={cn('relative flex items-start gap-3 sm:gap-4 p-4 sm:p-5 transition-colors', !n.isRead && 'bg-brand-subtle')}
+                                >
+                                    {!n.isRead && <span aria-hidden className="absolute left-0 top-0 bottom-0 w-0.5 bg-brand" />}
+                                    <div className={cn('flex h-9 w-9 items-center justify-center rounded-control shrink-0', style.chip)}>
+                                        {style.icon}
                                     </div>
                                     <div className="flex-1 min-w-0">
-                                        <div className="flex items-start justify-between gap-4 mb-1">
-                                            <h3 className="font-semibold text-[#0B0F0E]">{n.title}</h3>
-                                            {!n.isRead && <span className="w-3 h-3 bg-[#C85A3A] rounded-full shrink-0 mt-1" />}
+                                        <div className="flex flex-wrap items-center gap-x-2">
+                                            <h3 className="font-semibold text-ink text-sm">{n.title}</h3>
+                                            {!n.isRead && <span className="sr-only">(unread)</span>}
+                                            <span className="text-xs text-muted">{n.time}</span>
                                         </div>
-                                        <p className="text-[#818B9C] mb-2">{n.message}</p>
-                                        <p className="text-sm text-[#818B9C]">{n.time}</p>
+                                        <p className="mt-0.5 text-sm text-ink-soft break-words">{n.message}</p>
+                                        <Link href={style.href} className="mt-1.5 inline-block text-xs font-semibold text-brand hover:text-brand-strong">
+                                            {style.cta} →
+                                        </Link>
                                     </div>
-                                    <div className="flex items-center gap-2 shrink-0">
+                                    <div className="flex items-center gap-0.5 shrink-0">
                                         {!n.isRead && (
-                                            <button
-                                                onClick={() => markAsRead(n.id)}
-                                                className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                                                title="Mark as read"
-                                            >
-                                                <FaCheck />
-                                            </button>
+                                            <IconButton label="Mark as read" size="sm" tone="brand" onClick={() => markAsRead(n.id)}>
+                                                <FaCheck className="h-3.5 w-3.5" />
+                                            </IconButton>
                                         )}
-                                        <button
-                                            onClick={() => deleteNotif(n.id)}
-                                            className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-                                            title="Dismiss"
-                                        >
-                                            <FaTimes />
-                                        </button>
+                                        <IconButton label="Dismiss" size="sm" tone="danger" onClick={() => deleteNotif(n.id)}>
+                                            <FaTimes className="h-3.5 w-3.5" />
+                                        </IconButton>
                                     </div>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
+                                </li>
+                            );
+                        })}
+                    </ul>
                 )}
-            </div>
+            </Card>
         </div>
     );
 };

@@ -2,21 +2,49 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
-import { FaPhone, FaCheckCircle, FaSpinner, FaLock, FaEnvelope } from 'react-icons/fa';
-import { MdKeyboardArrowRight } from 'react-icons/md';
+import { FaCheck, FaArrowLeft } from 'react-icons/fa';
 import api from '@/lib/api';
 import { PASSWORD_HINT, passwordRules } from '@/lib/validation/password';
 import { useToast } from '@/providers/ToastProvider';
 import { getApiErrorMessage } from '@/lib/apiError';
+import { Alert, Breadcrumbs, Button, Field, Input, LinkButton, PasswordInput, cn } from '@/components/ui';
 
 type Step = 'phone' | 'otp' | 'done';
 type PhoneForm = { phone: string };
 type ResetForm = { otp: string; newPassword: string; confirmPassword: string };
 
+const STEPS: { id: Step; label: string }[] = [
+    { id: 'phone', label: 'Phone' },
+    { id: 'otp', label: 'Verify' },
+    { id: 'done', label: 'Done' },
+];
+
+/** 1 — 2 — 3 progress for the reset flow. */
+const StepIndicator = ({ step }: { step: Step }) => {
+    const current = STEPS.findIndex((s) => s.id === step);
+    return (
+        <ol className="flex items-center justify-center gap-2 mb-6" aria-label="Progress">
+            {STEPS.map((s, i) => (
+                <li key={s.id} className="flex items-center gap-2">
+                    <span
+                        aria-current={i === current ? 'step' : undefined}
+                        className={cn(
+                            'flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold transition-colors duration-200',
+                            i < current ? 'bg-brand text-white' : i === current ? 'bg-brand-soft text-brand-strong ring-1 ring-brand/40' : 'bg-canvas text-muted ring-1 ring-line',
+                        )}
+                    >
+                        {i < current ? <FaCheck className="h-3 w-3" /> : i + 1}
+                    </span>
+                    <span className={cn('text-xs font-medium', i === current ? 'text-ink' : 'text-muted')}>{s.label}</span>
+                    {i < STEPS.length - 1 && <span aria-hidden className={cn('h-px w-6 sm:w-10', i < current ? 'bg-brand' : 'bg-line')} />}
+                </li>
+            ))}
+        </ol>
+    );
+};
+
 const ForgotPassword = () => {
-    const router = useRouter();
     const [step, setStep] = useState<Step>('phone');
     const [phone, setPhone] = useState('');
     const [loading, setLoading] = useState(false);
@@ -86,190 +114,148 @@ const ForgotPassword = () => {
         }
     };
 
-    const inputCls = "px-4 py-3 border border-[#E4E9EE] rounded-lg text-base focus:outline-none focus:border-[#C85A3A] focus:ring-2 focus:ring-[#C85A3A]/20";
+    const card = 'bg-surface border border-line rounded-dialog p-6 sm:p-8 shadow-raised animate-fade-in';
 
     return (
-        <div className="bg-white w-full min-h-screen flex items-center justify-center py-12 px-4">
-            <div className="max-w-120 w-full">
+        <div className="bg-canvas w-full min-h-[calc(100vh-4rem)] flex items-center justify-center py-12 px-4">
+            <div className="max-w-md w-full">
+                <Breadcrumbs className="mb-6" items={[{ label: 'Home', href: '/' }, { label: 'Login', href: '/login' }, { label: 'Forgot Password' }]} />
 
-                {/* Breadcrumb */}
-                <nav className="flex items-center gap-2 text-sm font-medium text-[#818B9C] flex-wrap mb-8">
-                    <Link href="/" className="text-[#C85A3A] hover:underline">Home</Link>
-                    <MdKeyboardArrowRight />
-                    <Link href="/login" className="text-[#C85A3A] hover:underline">Login</Link>
-                    <MdKeyboardArrowRight />
-                    <span className="text-[#0B0F0E] font-semibold">Forgot Password</span>
-                </nav>
+                <StepIndicator step={step} />
 
                 {/* ── Step 1: Enter phone ── */}
                 {step === 'phone' && (
-                    <div className="bg-white border border-[#E4E9EE] rounded-lg p-8 md:p-10">
-                        <h1 className="text-3xl font-semibold text-[#0B0F0E] mb-4 text-center">
-                            Forgot Password?
-                        </h1>
-                        <p className="text-center text-[#818B9C] mb-8 text-sm">
+                    <div className={card}>
+                        <h1 className="text-2xl font-semibold tracking-tight text-ink text-center">Forgot Password?</h1>
+                        <p className="mt-2 mb-6 text-center text-sm text-muted">
                             Enter your registered phone number. We&apos;ll send a 6-digit OTP to your registered email address.
                         </p>
 
-                        {error && (
-                            <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-                                {error}
-                            </div>
-                        )}
+                        {error && <Alert tone="danger" role="alert" className="mb-5">{error}</Alert>}
 
-                        <form onSubmit={handlePhone(onPhoneSubmit)} className="flex flex-col gap-6">
-                            <div className="flex flex-col gap-2">
-                                <label className="text-base font-medium text-[#0B0F0E] flex items-center gap-2">
-                                    <FaPhone className="text-[#C85A3A]" /> Phone Number
-                                </label>
-                                <input
-                                    type="tel"
-                                    placeholder="01XXXXXXXXX"
-                                    {...rPhone('phone', {
-                                        required: 'Phone number is required',
-                                        pattern: { value: /^[0-9+\-\s()]+$/, message: 'Invalid phone format' },
-                                        minLength: { value: 10, message: 'Must be at least 10 digits' },
-                                    })}
-                                    className={inputCls}
-                                />
-                                {ePhone.phone && (
-                                    <span className="text-sm text-red-500">{ePhone.phone.message}</span>
+                        <form onSubmit={handlePhone(onPhoneSubmit)} className="flex flex-col gap-5">
+                            <Field label="Phone Number" error={ePhone.phone?.message}>
+                                {(f) => (
+                                    <Input
+                                        id={f.id}
+                                        aria-describedby={f.describedBy}
+                                        invalid={f.invalid}
+                                        type="tel"
+                                        inputMode="tel"
+                                        autoComplete="tel"
+                                        placeholder="01XXXXXXXXX"
+                                        {...rPhone('phone', {
+                                            required: 'Phone number is required',
+                                            pattern: { value: /^[0-9+\-\s()]+$/, message: 'Invalid phone format' },
+                                            minLength: { value: 10, message: 'Must be at least 10 digits' },
+                                        })}
+                                    />
                                 )}
-                            </div>
+                            </Field>
 
-                            <div className="bg-[#FFF5F2] border border-[#C85A3A]/20 rounded-lg p-4 text-sm text-[#818B9C]">
-                                <p className="flex items-start gap-2">
-                                    <FaEnvelope className="text-[#C85A3A] mt-0.5 shrink-0" />
-                                    OTP will be sent to the email address linked to your account. Make sure you added an email during registration.
-                                </p>
-                            </div>
+                            <Alert tone="info">
+                                OTP will be sent to the email address linked to your account. Make sure you added an email during registration.
+                            </Alert>
 
-                            <button
-                                type="submit"
-                                disabled={loading}
-                                className="w-full px-8 py-4 bg-[#C85A3A] text-white rounded-lg text-lg font-semibold hover:bg-[#A84830] disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-all"
-                            >
-                                {loading ? <><FaSpinner className="animate-spin" /> Sending OTP...</> : 'Send OTP'}
-                            </button>
+                            <Button type="submit" size="lg" fullWidth loading={loading} loadingText="Sending OTP...">
+                                Send OTP
+                            </Button>
 
-                            <div className="text-center">
-                                <Link href="/login" className="text-sm text-[#818B9C] hover:text-[#C85A3A] transition-all">
-                                    ← Back to Login
-                                </Link>
-                            </div>
+                            <Link href="/login" className="inline-flex items-center justify-center gap-2 h-10 text-sm text-muted hover:text-brand transition-colors">
+                                <FaArrowLeft className="h-3 w-3" /> Back to Login
+                            </Link>
                         </form>
                     </div>
                 )}
 
                 {/* ── Step 2: Enter OTP + new password ── */}
                 {step === 'otp' && (
-                    <div className="bg-white border border-[#E4E9EE] rounded-lg p-8 md:p-10">
-                        <h1 className="text-3xl font-semibold text-[#0B0F0E] mb-4 text-center">
-                            Enter OTP
-                        </h1>
+                    <div className={card}>
+                        <h1 className="text-2xl font-semibold tracking-tight text-ink text-center">Enter OTP</h1>
 
-                        <p className="text-center text-[#818B9C] mb-2 text-sm">
+                        <p className="mt-2 text-center text-sm text-muted">
                             If this phone number belongs to an account with an email address, we&apos;ve sent a 6-digit code to that email.
                         </p>
 
-                        <p className="text-center text-xs text-[#818B9C] mb-8">
+                        <p className="mt-1 mb-6 text-center text-xs text-muted">
                             Check your inbox and spam folder. The code expires in 10 minutes. No email? Contact support.
                         </p>
 
-                        {error && (
-                            <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-                                {error}
-                            </div>
-                        )}
+                        {error && <Alert tone="danger" role="alert" className="mb-5">{error}</Alert>}
 
                         <form onSubmit={handleReset(onResetSubmit)} className="flex flex-col gap-5">
-                            <div className="flex flex-col gap-2">
-                                <label className="text-base font-medium text-[#0B0F0E]">6-Digit OTP</label>
-                                <input
-                                    type="text"
-                                    placeholder="123456"
-                                    maxLength={6}
-                                    inputMode="numeric"
-                                    {...rReset('otp', {
-                                        required: 'OTP is required',
-                                        pattern: { value: /^\d{6}$/, message: 'OTP must be exactly 6 digits' },
-                                    })}
-                                    className={`${inputCls} text-center tracking-widest font-mono text-xl`}
-                                />
-                                {eReset.otp && <span className="text-sm text-red-500">{eReset.otp.message}</span>}
-                            </div>
-
-                            <div className="flex flex-col gap-2">
-                                <label className="text-base font-medium text-[#0B0F0E] flex items-center gap-2">
-                                    <FaLock className="text-[#C85A3A]" /> New Password
-                                </label>
-                                <input
-                                    type="password"
-                                    placeholder={PASSWORD_HINT}
-                                    {...rReset('newPassword', passwordRules)}
-                                    className={inputCls}
-                                />
-                                {eReset.newPassword && (
-                                    <span className="text-sm text-red-500">{eReset.newPassword.message}</span>
+                            <Field label="6-Digit OTP" error={eReset.otp?.message}>
+                                {(f) => (
+                                    <Input
+                                        id={f.id}
+                                        aria-describedby={f.describedBy}
+                                        invalid={f.invalid}
+                                        type="text"
+                                        placeholder="123456"
+                                        maxLength={6}
+                                        inputMode="numeric"
+                                        autoComplete="one-time-code"
+                                        className="text-center tracking-[0.5em] font-mono text-xl"
+                                        {...rReset('otp', {
+                                            required: 'OTP is required',
+                                            pattern: { value: /^\d{6}$/, message: 'OTP must be exactly 6 digits' },
+                                        })}
+                                    />
                                 )}
-                            </div>
+                            </Field>
 
-                            <div className="flex flex-col gap-2">
-                                <label className="text-base font-medium text-[#0B0F0E]">Confirm Password</label>
-                                <input
-                                    type="password"
-                                    placeholder="Re-enter new password"
-                                    {...rReset('confirmPassword', {
-                                        required: 'Please confirm your password',
-                                        validate: (val) =>
-                                            val === watch('newPassword') || 'Passwords do not match',
-                                    })}
-                                    className={inputCls}
-                                />
-                                {eReset.confirmPassword && (
-                                    <span className="text-sm text-red-500">{eReset.confirmPassword.message}</span>
+                            <Field label="New Password" error={eReset.newPassword?.message} hint={PASSWORD_HINT}>
+                                {(f) => (
+                                    <PasswordInput
+                                        id={f.id}
+                                        aria-describedby={f.describedBy}
+                                        invalid={f.invalid}
+                                        autoComplete="new-password"
+                                        placeholder={PASSWORD_HINT}
+                                        {...rReset('newPassword', passwordRules)}
+                                    />
                                 )}
-                            </div>
+                            </Field>
 
-                            <button
-                                type="submit"
-                                disabled={loading}
-                                className="w-full px-8 py-4 bg-[#C85A3A] text-white rounded-lg text-lg font-semibold hover:bg-[#A84830] disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2 transition-all"
-                            >
-                                {loading ? <><FaSpinner className="animate-spin" /> Resetting...</> : 'Reset Password'}
-                            </button>
+                            <Field label="Confirm Password" error={eReset.confirmPassword?.message}>
+                                {(f) => (
+                                    <PasswordInput
+                                        id={f.id}
+                                        aria-describedby={f.describedBy}
+                                        invalid={f.invalid}
+                                        autoComplete="new-password"
+                                        placeholder="Re-enter new password"
+                                        {...rReset('confirmPassword', {
+                                            required: 'Please confirm your password',
+                                            validate: (val) =>
+                                                val === watch('newPassword') || 'Passwords do not match',
+                                        })}
+                                    />
+                                )}
+                            </Field>
 
-                            <button
-                                type="button"
-                                onClick={() => { setStep('phone'); setError(''); }}
-                                className="w-full text-sm text-[#818B9C] hover:text-[#C85A3A] transition-all text-center"
-                            >
-                                ← Wrong number? Go back
-                            </button>
+                            <Button type="submit" size="lg" fullWidth loading={loading} loadingText="Resetting...">
+                                Reset Password
+                            </Button>
+
+                            <Button variant="ghost" fullWidth onClick={() => { setStep('phone'); setError(''); }} leftIcon={<FaArrowLeft className="h-3 w-3" />}>
+                                Wrong number? Go back
+                            </Button>
                         </form>
                     </div>
                 )}
 
                 {/* ── Step 3: Done ── */}
                 {step === 'done' && (
-                    <div className="bg-white border border-[#E4E9EE] rounded-lg p-8 md:p-10 text-center">
-                        <div className="flex justify-center mb-6">
-                            <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center">
-                                <FaCheckCircle className="w-10 h-10 text-green-600" />
-                            </div>
+                    <div className={cn(card, 'text-center')}>
+                        <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-50">
+                            <FaCheck className="h-7 w-7 text-emerald-600" />
                         </div>
-                        <h1 className="text-3xl font-semibold text-[#0B0F0E] mb-4">
-                            Password Reset!
-                        </h1>
-                        <p className="text-[#818B9C] mb-8 text-sm">
+                        <h1 className="text-2xl font-semibold tracking-tight text-ink">Password Reset!</h1>
+                        <p className="mt-2 mb-6 text-sm text-muted">
                             Your password has been reset successfully. You can now log in with your new password.
                         </p>
-                        <Link
-                            href="/login"
-                            className="block w-full px-8 py-4 bg-[#C85A3A] text-white rounded-lg text-lg font-semibold hover:bg-[#A84830] transition-all"
-                        >
-                            Back to Login
-                        </Link>
+                        <LinkButton href="/login" size="lg" fullWidth>Back to Login</LinkButton>
                     </div>
                 )}
             </div>

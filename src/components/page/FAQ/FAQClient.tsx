@@ -1,8 +1,29 @@
 'use client';
 
-import { useState } from 'react';
-import Link from 'next/link';
-import { MdKeyboardArrowRight, MdKeyboardArrowDown } from 'react-icons/md';
+import { useId, useState } from 'react';
+import { MdKeyboardArrowDown } from 'react-icons/md';
+import { FaPhoneAlt, FaWhatsapp } from 'react-icons/fa';
+import { Breadcrumbs, buttonClasses, cn } from '@/components/ui';
+
+/** English / বাংলা switch, shared look with the privacy page. */
+const LangToggle = ({ lang, setLang }: { lang: Lang; setLang: (l: Lang) => void }) => (
+    <div role="group" aria-label="Language" className="inline-flex gap-1 rounded-control bg-canvas p-1 ring-1 ring-inset ring-line">
+        {([['en', 'English'], ['bn', 'বাংলা']] as const).map(([value, label]) => (
+            <button
+                key={value}
+                type="button"
+                onClick={() => setLang(value)}
+                aria-pressed={lang === value}
+                className={cn(
+                    'h-8 px-4 rounded-[6px] text-sm font-medium transition-[background-color,color,box-shadow] duration-150',
+                    lang === value ? 'bg-surface text-ink shadow-raised' : 'text-muted hover:text-ink',
+                )}
+            >
+                {label}
+            </button>
+        ))}
+    </div>
+);
 
 type Lang = 'en' | 'bn';
 
@@ -10,8 +31,8 @@ const content = {
     en: {
         title: 'Frequently Asked Questions',
         subtitle: "Can't find an answer? Call or WhatsApp us directly.",
-        callUs: '📞 Call Us',
-        whatsapp: '💬 WhatsApp',
+        callUs: 'Call Us',
+        whatsapp: 'WhatsApp',
         stillQuestion: 'Still have questions?',
         reachOut: "We're happy to help. Reach out to us directly.",
         sections: [
@@ -104,8 +125,8 @@ const content = {
     bn: {
         title: 'সাধারণ জিজ্ঞাসা',
         subtitle: 'উত্তর না পেলে সরাসরি কল বা হোয়াটসঅ্যাপ করুন।',
-        callUs: '📞 কল করুন',
-        whatsapp: '💬 হোয়াটসঅ্যাপ',
+        callUs: 'কল করুন',
+        whatsapp: 'হোয়াটসঅ্যাপ',
         stillQuestion: 'আরও প্রশ্ন আছে?',
         reachOut: 'আমরা সাহায্য করতে প্রস্তুত। সরাসরি যোগাযোগ করুন।',
         sections: [
@@ -199,22 +220,34 @@ const content = {
 
 const FaqItem = ({ q, a }: { q: string; a: string }) => {
     const [open, setOpen] = useState(false);
+    const id = useId();
     return (
-        <div className="border-b border-[#E4E9EE] last:border-b-0">
-            <button
-                onClick={() => setOpen(!open)}
-                className="w-full flex justify-between items-center py-5 text-left gap-4 group"
+        <div className="border-b border-line last:border-b-0">
+            <h3>
+                <button
+                    type="button"
+                    onClick={() => setOpen(!open)}
+                    aria-expanded={open}
+                    aria-controls={`${id}-panel`}
+                    id={`${id}-button`}
+                    className="w-full flex justify-between items-center py-4 sm:py-5 text-left gap-4 group"
+                >
+                    <span className="text-[15px] sm:text-base font-medium text-ink group-hover:text-brand transition-colors">
+                        {q}
+                    </span>
+                    <span className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-[background-color,transform] duration-200 ease-out-soft', open ? 'bg-brand-soft text-brand rotate-180' : 'bg-canvas text-muted')}>
+                        <MdKeyboardArrowDown className="w-5 h-5" />
+                    </span>
+                </button>
+            </h3>
+            <div
+                id={`${id}-panel`}
+                role="region"
+                aria-labelledby={`${id}-button`}
+                className={cn('grid transition-[grid-template-rows,opacity] duration-300 ease-out-soft', open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}
             >
-                <span className="text-base font-semibold text-[#0B0F0E] group-hover:text-[#C85A3A] transition-colors">
-                    {q}
-                </span>
-                <MdKeyboardArrowDown
-                    className={`w-6 h-6 text-[#818B9C] shrink-0 transition-transform duration-300 ${open ? 'rotate-180' : ''}`}
-                />
-            </button>
-            <div className={`grid transition-all duration-500 ease-in-out ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
-                <div className="overflow-hidden">
-                    <p className="text-[#818B9C] text-base leading-relaxed pb-5 -mt-1">{a}</p>
+                <div className="overflow-hidden" inert={!open}>
+                    <p className="text-ink-soft text-[15px] leading-relaxed pb-5 pr-10">{a}</p>
                 </div>
             </div>
         </div>
@@ -226,62 +259,43 @@ export default function FAQPage() {
     const t = content[lang];
 
     return (
-        <div className="bg-white w-full min-h-screen py-12 px-4">
-            <div className="max-w-300 mx-auto">
+        <div className="bg-surface w-full min-h-screen pt-5 md:pt-8 pb-14 md:pb-20">
+            <div className="max-w-3xl mx-auto px-4 sm:px-6">
 
-                <nav className="flex items-center gap-2 text-sm font-medium text-[#818B9C] mb-6">
-                    <Link href="/" className="text-[#C85A3A] hover:underline">Home</Link>
-                    <MdKeyboardArrowRight />
-                    <span className="text-[#0B0F0E] font-semibold">FAQ</span>
-                </nav>
+                <Breadcrumbs items={[{ label: 'Home', href: '/' }, { label: 'FAQ' }]} />
 
-                <div className="flex items-center justify-between mb-8 flex-wrap gap-4">
+                <div className="mt-4 flex items-end justify-between mb-8 flex-wrap gap-4">
                     <div>
-                        <h1 className="text-3xl md:text-4xl font-bold text-[#0B0F0E] mb-2">{t.title}</h1>
-                        <p className="text-[#818B9C]">{t.subtitle}</p>
+                        <h1 className="text-3xl md:text-4xl font-semibold tracking-tight text-ink mb-2">{t.title}</h1>
+                        <p className="text-muted">{t.subtitle}</p>
                     </div>
-
-                    {/* Language Toggle */}
-                    <div className="flex items-center border border-[#E4E9EE] rounded-lg overflow-hidden">
-                        <button
-                            onClick={() => setLang('en')}
-                            className={`px-4 py-2 text-sm font-semibold transition-all ${lang === 'en' ? 'bg-[#C85A3A] text-white' : 'text-[#818B9C] hover:bg-[#F7F7F7]'}`}
-                        >
-                            English
-                        </button>
-                        <button
-                            onClick={() => setLang('bn')}
-                            className={`px-4 py-2 text-sm font-semibold transition-all ${lang === 'bn' ? 'bg-[#C85A3A] text-white' : 'text-[#818B9C] hover:bg-[#F7F7F7]'}`}
-                        >
-                            বাংলা
-                        </button>
-                    </div>
+                    <LangToggle lang={lang} setLang={setLang} />
                 </div>
 
-                <div className="flex flex-col gap-10">
+                <div className="flex flex-col gap-8" key={lang}>
                     {t.sections.map((section) => (
-                        <div key={section.category}>
-                            <h2 className="text-lg font-bold text-[#C85A3A] mb-2 uppercase tracking-wide">
+                        <section key={section.category} className="animate-fade-in">
+                            <h2 className="text-xs font-semibold text-brand mb-2 uppercase tracking-wider">
                                 {section.category}
                             </h2>
-                            <div className="bg-white border border-[#E4E9EE] rounded-lg px-6">
+                            <div className="bg-surface border border-line rounded-card shadow-card px-4 sm:px-6">
                                 {section.items.map((item) => (
                                     <FaqItem key={item.q} q={item.q} a={item.a} />
                                 ))}
                             </div>
-                        </div>
+                        </section>
                     ))}
                 </div>
 
-                <div className="mt-14 bg-[#FFF5F2] border border-[#C85A3A]/20 rounded-xl p-8 text-center">
-                    <h3 className="text-xl font-semibold text-[#0B0F0E] mb-2">{t.stillQuestion}</h3>
-                    <p className="text-[#818B9C] mb-6">{t.reachOut}</p>
-                    <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                        <a href="tel:+8801XXXXXXXXX" className="px-6 py-3 bg-[#C85A3A] text-white rounded-lg font-semibold hover:bg-[#A84830] transition-colors">
-                            {t.callUs}
+                <div className="mt-12 bg-brand-soft border border-brand/20 rounded-card p-6 sm:p-8 text-center">
+                    <h2 className="text-xl font-semibold text-ink mb-2">{t.stillQuestion}</h2>
+                    <p className="text-muted mb-6">{t.reachOut}</p>
+                    <div className="flex flex-col sm:flex-row gap-3 justify-center">
+                        <a href="tel:+8801XXXXXXXXX" className={buttonClasses({ size: 'lg' })}>
+                            <FaPhoneAlt className="h-3.5 w-3.5" aria-hidden /> {t.callUs}
                         </a>
-                        <a href="https://wa.me/8801XXXXXXXXX" target="_blank" rel="noopener noreferrer" className="px-6 py-3 border border-[#C85A3A] text-[#C85A3A] rounded-lg font-semibold hover:bg-[#C85A3A] hover:text-white transition-colors">
-                            {t.whatsapp}
+                        <a href="https://wa.me/8801XXXXXXXXX" target="_blank" rel="noopener noreferrer" className={buttonClasses({ size: 'lg', variant: 'outline' })}>
+                            <FaWhatsapp className="h-4 w-4" aria-hidden /> {t.whatsapp}
                         </a>
                     </div>
                 </div>

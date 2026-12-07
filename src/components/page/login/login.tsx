@@ -7,10 +7,10 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { FaEye, FaEyeSlash } from 'react-icons/fa';
 import { authService } from '@/lib/authService';
 import { useAuthStore } from '@/store/authStore';
 import { getApiErrorMessage } from '@/lib/apiError';
+import { Alert, Button, Field, Input, PasswordInput, Spinner } from '@/components/ui';
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
@@ -27,7 +27,6 @@ const Login = () => {
     const router = useRouter();
     const searchParams = useSearchParams();
     const { setUser, user, isAuthenticated } = useAuthStore();
-    const [showPassword, setShowPassword] = useState(false);
     const [serverError, setServerError] = useState('');
 
     const redirectUrl = searchParams.get('redirect') || '/profile';
@@ -65,104 +64,69 @@ const Login = () => {
 
     if (isAuthenticated && user) {
         return (
-            <div className="bg-white w-full min-h-screen flex items-center justify-center">
-                <div className="text-lg text-[#818B9C]">Redirecting...</div>
+            <div className="bg-canvas w-full min-h-screen flex flex-col items-center justify-center gap-3 text-muted">
+                <Spinner className="h-6 w-6 text-brand" />
+                <p className="text-sm">Redirecting...</p>
             </div>
         );
     }
 
     return (
-        <div className="bg-white w-full min-h-screen flex items-center justify-center py-12 px-4">
-            <div className="max-w-120 w-full">
-                <div className="bg-white border border-[#E4E9EE] rounded-lg p-8 md:p-10">
-                    <h1 className="text-3xl md:text-4xl font-semibold text-[#0B0F0E] mb-8 text-center">
-                        Login
-                    </h1>
+        <div className="bg-canvas w-full min-h-[calc(100vh-4rem)] flex items-center justify-center py-12 px-4">
+            <div className="max-w-md w-full animate-page-in">
+                <div className="text-center mb-6">
+                    <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-ink">Login</h1>
+                    <p className="mt-1 text-sm text-muted">Welcome back! Log in to track orders and check out faster.</p>
+                </div>
 
-                    {serverError && (
-                        <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-                            {serverError}
-                        </div>
-                    )}
+                <div className="bg-surface border border-line rounded-dialog p-6 sm:p-8 shadow-raised">
+                    {serverError && <Alert tone="danger" role="alert" className="mb-5">{serverError}</Alert>}
 
-                    <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-6" noValidate>
-                        {/* Phone */}
-                        <div className="flex flex-col gap-2">
-                            <label className="text-base font-medium text-[#0B0F0E]">
-                                Phone Number
-                            </label>
-                            <input
-                                type="tel"
-                                placeholder="Enter your phone number"
-                                autoComplete="tel"
-                                {...register('phone')}
-                                className="px-4 py-3 border border-[#E4E9EE] rounded-lg text-base transition-all duration-300 focus:outline-none focus:border-[#C85A3A] focus:ring-2 focus:ring-[#C85A3A]/20"
-                            />
-                            {errors.phone && (
-                                <span className="text-sm text-red-500">{errors.phone.message}</span>
+                    <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5" noValidate>
+                        <Field label="Phone Number" error={errors.phone?.message}>
+                            {(f) => (
+                                <Input
+                                    id={f.id}
+                                    aria-describedby={f.describedBy}
+                                    invalid={f.invalid}
+                                    type="tel"
+                                    inputMode="tel"
+                                    placeholder="Enter your phone number"
+                                    autoComplete="tel"
+                                    {...register('phone')}
+                                />
                             )}
-                        </div>
+                        </Field>
 
-                        {/* Password */}
-                        <div className="flex flex-col gap-2">
-                            <label className="text-base font-medium text-[#0B0F0E]">
-                                Password
-                            </label>
-                            <div className="relative">
-                                <input
-                                    type={showPassword ? 'text' : 'password'}
+                        <Field label="Password" error={errors.password?.message}>
+                            {(f) => (
+                                <PasswordInput
+                                    id={f.id}
+                                    aria-describedby={f.describedBy}
+                                    invalid={f.invalid}
                                     placeholder="Enter your password"
                                     autoComplete="current-password"
                                     {...register('password')}
-                                    className="w-full px-4 py-3 pr-12 border border-[#E4E9EE] rounded-lg text-base transition-all duration-300 focus:outline-none focus:border-[#C85A3A] focus:ring-2 focus:ring-[#C85A3A]/20"
                                 />
-                                <button
-                                    type="button"
-                                    onClick={() => setShowPassword((p) => !p)}
-                                    className="absolute right-4 top-1/2 -translate-y-1/2 text-[#818B9C] hover:text-[#C85A3A]"
-                                    aria-label="Toggle password visibility"
-                                >
-                                    {showPassword ? <FaEyeSlash /> : <FaEye />}
-                                </button>
-                            </div>
-                            {errors.password && (
-                                <span className="text-sm text-red-500">{errors.password.message}</span>
                             )}
-                        </div>
+                        </Field>
 
-                        {/* Forgot password */}
-                        <div className="flex justify-end">
-                            <Link
-                                href="/forgot-password"
-                                className="text-sm md:text-base text-[#C85A3A] hover:underline"
-                            >
+                        <div className="-mt-2 flex justify-end">
+                            <Link href="/forgot-password" className="text-sm font-medium text-brand hover:text-brand-strong">
                                 Forgot Password?
                             </Link>
                         </div>
 
-                        {/* Submit */}
-                        <button
-                            type="submit"
-                            disabled={isSubmitting}
-                            className="w-full px-8 py-4 bg-[#C85A3A] text-white rounded-lg text-lg font-semibold transition-all duration-300 hover:bg-[#A84830] hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(200,90,58,0.3)] disabled:opacity-50 disabled:cursor-not-allowed disabled:translate-y-0"
-                        >
-                            {isSubmitting ? 'Logging in…' : 'Login'}
-                        </button>
-
-                        {/* Register link */}
-                        <div className="text-center">
-                            <span className="text-base text-[#818B9C]">
-                                Don&apos;t have an account?{' '}
-                            </span>
-                            <Link
-                                href="/register"
-                                className="text-base font-semibold text-[#C85A3A] hover:underline"
-                            >
-                                Register
-                            </Link>
-                        </div>
+                        <Button type="submit" size="lg" fullWidth loading={isSubmitting} loadingText="Logging in…">
+                            Login
+                        </Button>
                     </form>
                 </div>
+
+                <p className="mt-6 text-center text-sm text-muted">
+                    Don&apos;t have an account?{' '}
+                    <Link href="/register" className="font-semibold text-brand hover:text-brand-strong">Register</Link>
+                </p>
             </div>
         </div>
     );

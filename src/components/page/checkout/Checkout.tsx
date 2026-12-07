@@ -5,15 +5,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { MdKeyboardArrowRight } from 'react-icons/md';
-import {
-    FaMapMarkerAlt,
-    FaPhone,
-    FaUser,
-    FaEnvelope,
-    FaSpinner,
-} from 'react-icons/fa';
-import Link from 'next/link';
+import { FaShoppingBag, FaMoneyBillWave, FaLock } from 'react-icons/fa';
 import Image from 'next/image';
 import { useCartStore } from '@/store/cartStore';
 import { useAuthStore } from '@/store/authStore';
@@ -21,6 +13,9 @@ import { useQuery } from '@tanstack/react-query';
 import api from '@/lib/api';
 import { getApiErrorMessage } from '@/lib/apiError';
 import { checkoutBlockReason, priceOrder } from '@/lib/pricing';
+import {
+    Alert, Breadcrumbs, Button, Card, Container, EmptyState, Field, Input, LinkButton, Select, Textarea,
+} from '@/components/ui';
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
@@ -42,9 +37,6 @@ const checkoutSchema = z.object({
 });
 
 type CheckoutForm = z.infer<typeof checkoutSchema>;
-
-const inputCls =
-    'px-4 py-3 border border-[#E4E9EE] rounded-lg text-base focus:outline-none focus:border-[#C85A3A] focus:ring-2 focus:ring-[#C85A3A]/20';
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -104,14 +96,15 @@ const Checkout = () => {
 
     if (items.length === 0) {
         return (
-            <div className="bg-white w-full min-h-screen flex flex-col items-center justify-center gap-6 px-4">
-                <p className="text-xl font-semibold text-[#0B0F0E]">Your cart is empty</p>
-                <Link href="/products">
-                    <button className="px-8 py-3 bg-[#C85A3A] text-white rounded-lg font-semibold hover:bg-[#A84830] transition-colors">
-                        Browse Products
-                    </button>
-                </Link>
-            </div>
+            <Container className="min-h-[70vh] flex flex-col items-center justify-center py-12">
+                <h1 className="sr-only">Checkout</h1>
+                <EmptyState
+                    icon={<FaShoppingBag />}
+                    title="Your cart is empty"
+                    description="Add a few handcrafted pieces before checking out."
+                    action={<LinkButton href="/products">Browse Products</LinkButton>}
+                />
+            </Container>
         );
     }
 
@@ -149,258 +142,147 @@ const Checkout = () => {
         }
     };
 
+    const optional = <span className="ml-1 text-xs font-normal text-muted">(Optional)</span>;
+
     return (
-        <div className="bg-white w-full min-h-screen py-12 px-4">
-            <div className="max-w-300 mx-auto">
-                {/* Breadcrumb */}
-                <nav className="flex items-center gap-2 text-sm md:text-base font-medium text-[#818B9C] select-none flex-wrap mb-8">
-                    <Link href="/" className="text-[#C85A3A] hover:underline">Home</Link>
-                    <MdKeyboardArrowRight />
-                    <Link href="/cart" className="text-[#C85A3A] hover:underline">Cart</Link>
-                    <MdKeyboardArrowRight />
-                    <span className="text-[#0B0F0E] font-semibold">Checkout</span>
-                </nav>
+        <div className="bg-canvas w-full min-h-screen py-8 md:py-12">
+            <Container>
+                <Breadcrumbs className="mb-6" items={[{ label: 'Home', href: '/' }, { label: 'Cart', href: '/cart' }, { label: 'Checkout' }]} />
 
-                <h1 className="text-3xl md:text-4xl font-bold text-[#0B0F0E] mb-8">Checkout</h1>
+                <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-ink mb-6">Checkout</h1>
 
-                {/* Logged-in notice */}
-                {isAuthenticated && (
-                    <div className="mb-6 p-3 bg-green-50 border border-green-200 rounded-lg text-green-700 text-sm flex items-center gap-2">
-                        ✅ You are logged in — this order will appear in your profile.
-                    </div>
-                )}
-
-                {serverError && (
-                    <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-                        {serverError}
-                    </div>
-                )}
+                <div className="space-y-3 mb-6 empty:hidden">
+                    {/* Logged-in notice */}
+                    {isAuthenticated && (
+                        <Alert tone="success">You are logged in — this order will appear in your profile.</Alert>
+                    )}
+                    {serverError && <Alert tone="danger" role="alert">{serverError}</Alert>}
+                </div>
 
                 <form onSubmit={handleSubmit(onSubmit)} noValidate>
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8 items-start">
                         {/* Left — Delivery Info */}
-                        <div className="lg:col-span-2">
-                            <div className="bg-white border border-[#E4E9EE] rounded-lg p-6 md:p-8">
-                                <h2 className="text-xl font-semibold text-[#0B0F0E] mb-6">
-                                    Delivery Information
-                                </h2>
+                        <div className="lg:col-span-2 space-y-6">
+                            <Card as="section" className="p-5 md:p-7">
+                                <h2 className="text-lg font-semibold text-ink">Contact</h2>
+                                <p className="mt-0.5 mb-5 text-sm text-muted">We&apos;ll call this number to confirm your order.</p>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                                    {/* Full Name */}
-                                    <div className="flex flex-col gap-2">
-                                        <label className="text-base font-medium text-[#0B0F0E] flex items-center gap-2">
-                                            <FaUser className="text-[#C85A3A]" /> Full Name
-                                        </label>
-                                        <input
-                                            type="text"
-                                            placeholder="Your full name"
-                                            {...register('fullName')}
-                                            className={inputCls}
-                                        />
-                                        {errors.fullName && (
-                                            <span className="text-sm text-red-500">{errors.fullName.message}</span>
-                                        )}
-                                    </div>
-
-                                    {/* Phone */}
-                                    <div className="flex flex-col gap-2">
-                                        <label className="text-base font-medium text-[#0B0F0E] flex items-center gap-2">
-                                            <FaPhone className="text-[#C85A3A]" /> Phone Number
-                                        </label>
-                                        <input
-                                            type="tel"
-                                            placeholder="01XXXXXXXXX"
-                                            {...register('phone')}
-                                            className={inputCls}
-                                        />
-                                        {errors.phone && (
-                                            <span className="text-sm text-red-500">{errors.phone.message}</span>
-                                        )}
-                                    </div>
-
-                                    {/* Email */}
-                                    <div className="flex flex-col gap-2 md:col-span-2">
-                                        <label className="text-base font-medium text-[#0B0F0E] flex items-center gap-2">
-                                            <FaEnvelope className="text-[#C85A3A]" /> Email{' '}
-                                            <span className="text-[#818B9C] text-sm">(Optional)</span>
-                                        </label>
-                                        <input
-                                            type="email"
-                                            placeholder="your@email.com"
-                                            {...register('email')}
-                                            className={inputCls}
-                                        />
-                                        {errors.email && (
-                                            <span className="text-sm text-red-500">{errors.email.message}</span>
-                                        )}
-                                    </div>
-
-                                    {/* Delivery Location */}
-                                    <div className="flex flex-col gap-2 md:col-span-2">
-                                        <label className="text-base font-medium text-[#0B0F0E] flex items-center gap-2">
-                                            <FaMapMarkerAlt className="text-[#C85A3A]" /> Delivery Location
-                                        </label>
-                                        <select
-                                            {...register('deliveryLocation')}
-                                            className={`${inputCls} font-medium text-[#0B0F0E] bg-white cursor-pointer`}
-                                        >
-                                            <option value="inside_dhaka">
-                                                Inside Dhaka — ৳{DELIVERY_CHARGES.inside_dhaka}
-                                            </option>
-                                            <option value="outside_dhaka">
-                                                Outside Dhaka — ৳{DELIVERY_CHARGES.outside_dhaka}
-                                            </option>
-                                        </select>
-                                    </div>
-
-                                    {/* City */}
-                                    <div className="flex flex-col gap-2">
-                                        <label className="text-base font-medium text-[#0B0F0E]">City</label>
-                                        <input
-                                            type="text"
-                                            placeholder="e.g., Dhaka"
-                                            {...register('city')}
-                                            className={inputCls}
-                                        />
-                                        {errors.city && (
-                                            <span className="text-sm text-red-500">{errors.city.message}</span>
-                                        )}
-                                    </div>
-
-                                    {/* Area */}
-                                    <div className="flex flex-col gap-2">
-                                        <label className="text-base font-medium text-[#0B0F0E]">Area / Thana</label>
-                                        <input
-                                            type="text"
-                                            placeholder="e.g., Dhanmondi"
-                                            {...register('area')}
-                                            className={inputCls}
-                                        />
-                                        {errors.area && (
-                                            <span className="text-sm text-red-500">{errors.area.message}</span>
-                                        )}
-                                    </div>
-
-                                    {/* Full Address */}
-                                    <div className="flex flex-col gap-2 md:col-span-2">
-                                        <label className="text-base font-medium text-[#0B0F0E]">Full Address</label>
-                                        <textarea
-                                            rows={3}
-                                            placeholder="House/Flat no., Road, Block..."
-                                            {...register('address')}
-                                            className={`${inputCls} resize-none`}
-                                        />
-                                        {errors.address && (
-                                            <span className="text-sm text-red-500">{errors.address.message}</span>
-                                        )}
-                                    </div>
-
-                                    {/* Notes */}
-                                    <div className="flex flex-col gap-2 md:col-span-2">
-                                        <label className="text-base font-medium text-[#0B0F0E]">
-                                            Order Notes{' '}
-                                            <span className="text-[#818B9C] text-sm">(Optional)</span>
-                                        </label>
-                                        <textarea
-                                            rows={2}
-                                            placeholder="Any special instructions..."
-                                            {...register('notes')}
-                                            className={`${inputCls} resize-none`}
-                                        />
-                                    </div>
+                                    <Field label="Full Name" required error={errors.fullName?.message}>
+                                        {(f) => <Input id={f.id} aria-describedby={f.describedBy} invalid={f.invalid} type="text" autoComplete="name" placeholder="Your full name" {...register('fullName')} />}
+                                    </Field>
+                                    <Field label="Phone Number" required error={errors.phone?.message}>
+                                        {(f) => <Input id={f.id} aria-describedby={f.describedBy} invalid={f.invalid} type="tel" inputMode="tel" autoComplete="tel" placeholder="01XXXXXXXXX" {...register('phone')} />}
+                                    </Field>
+                                    <Field label={<>Email{optional}</>} error={errors.email?.message} className="md:col-span-2">
+                                        {(f) => <Input id={f.id} aria-describedby={f.describedBy} invalid={f.invalid} type="email" autoComplete="email" placeholder="your@email.com" {...register('email')} />}
+                                    </Field>
                                 </div>
-                            </div>
+                            </Card>
+
+                            <Card as="section" className="p-5 md:p-7">
+                                <h2 className="text-lg font-semibold text-ink mb-5">Delivery Information</h2>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                    <Field label="Delivery Location" required className="md:col-span-2">
+                                        {(f) => (
+                                            <Select id={f.id} {...register('deliveryLocation')}>
+                                                <option value="inside_dhaka">Inside Dhaka — ৳{DELIVERY_CHARGES.inside_dhaka}</option>
+                                                <option value="outside_dhaka">Outside Dhaka — ৳{DELIVERY_CHARGES.outside_dhaka}</option>
+                                            </Select>
+                                        )}
+                                    </Field>
+                                    <Field label="City" required error={errors.city?.message}>
+                                        {(f) => <Input id={f.id} aria-describedby={f.describedBy} invalid={f.invalid} type="text" autoComplete="address-level2" placeholder="e.g., Dhaka" {...register('city')} />}
+                                    </Field>
+                                    <Field label="Area / Thana" required error={errors.area?.message}>
+                                        {(f) => <Input id={f.id} aria-describedby={f.describedBy} invalid={f.invalid} type="text" autoComplete="address-level3" placeholder="e.g., Dhanmondi" {...register('area')} />}
+                                    </Field>
+                                    <Field label="Full Address" required error={errors.address?.message} className="md:col-span-2">
+                                        {(f) => <Textarea id={f.id} aria-describedby={f.describedBy} invalid={f.invalid} rows={3} autoComplete="street-address" placeholder="House/Flat no., Road, Block..." className="resize-none" {...register('address')} />}
+                                    </Field>
+                                    <Field label={<>Order Notes{optional}</>} className="md:col-span-2">
+                                        {(f) => <Textarea id={f.id} rows={2} placeholder="Any special instructions..." className="resize-none min-h-0" {...register('notes')} />}
+                                    </Field>
+                                </div>
+                            </Card>
                         </div>
 
                         {/* Right — Order Summary */}
-                        <div className="lg:col-span-1">
-                            <div className="bg-white border border-[#E4E9EE] rounded-lg p-6 sticky top-6">
-                                <h2 className="text-xl font-semibold text-[#0B0F0E] mb-6">Order Summary</h2>
+                        <Card as="aside" className="lg:col-span-1 p-5 md:p-6 lg:sticky lg:top-24">
+                            <h2 className="text-lg font-semibold text-ink mb-4">Order Summary</h2>
 
-                                <div className="space-y-4 mb-6 pb-6 border-b border-[#E4E9EE]">
-                                    {items.map((item) => (
-                                        <div key={item.id} className="flex gap-3">
-                                            <div className="w-14 h-14 bg-[#F6F6F6] rounded-lg flex items-center justify-center flex-shrink-0">
-                                                <Image
-                                                    src={item.image}
-                                                    alt={item.name}
-                                                    width={40}
-                                                    height={40}
-                                                    className="object-contain"
-                                                />
-                                            </div>
-                                            <div className="flex-1 min-w-0">
-                                                <p className="text-sm font-semibold text-[#0B0F0E] line-clamp-1">
-                                                    {item.name}
-                                                </p>
-                                                <p className="text-xs text-[#818B9C]">Qty: {item.quantity}</p>
-                                                <p className="text-sm font-semibold text-[#C85A3A]">
-                                                    ৳{item.price * item.quantity}
-                                                </p>
-                                            </div>
+                            <ul className="space-y-3 mb-5 pb-5 border-b border-line max-h-72 overflow-y-auto scroll-thin">
+                                {items.map((item) => (
+                                    <li key={item.id} className="flex gap-3">
+                                        <div className="relative w-14 h-14 bg-canvas rounded-control flex items-center justify-center shrink-0 ring-1 ring-inset ring-line">
+                                            <Image src={item.image} alt={item.name} width={44} height={44} className="object-contain" />
+                                            <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-ink text-white text-[11px] font-semibold flex items-center justify-center tabular-nums">
+                                                {item.quantity}
+                                            </span>
                                         </div>
-                                    ))}
-                                </div>
-
-                                <div className="space-y-3 mb-4">
-                                    <div className="flex justify-between text-base">
-                                        <span className="text-[#818B9C]">Subtotal</span>
-                                        <span className="font-semibold text-[#0B0F0E]">৳{subtotal}</span>
-                                    </div>
-                                    <div className="flex justify-between text-base">
-                                        <span className="text-[#818B9C]">Delivery</span>
-                                        <span className="font-semibold text-[#0B0F0E]">৳{deliveryCharge}</span>
-                                    </div>
-                                    {tax > 0 && (
-                                        <div className="flex justify-between text-base">
-                                            <span className="text-[#818B9C]">Tax ({taxPercentage}%)</span>
-                                            <span className="font-semibold text-[#0B0F0E]">৳{tax}</span>
+                                        <div className="flex-1 min-w-0">
+                                            <p className="text-sm font-medium text-ink line-clamp-2 leading-snug">{item.name}</p>
+                                            <p className="text-xs text-muted">Qty: {item.quantity}</p>
                                         </div>
-                                    )}
-                                </div>
+                                        <p className="text-sm font-semibold text-ink tabular-nums shrink-0">৳{item.price * item.quantity}</p>
+                                    </li>
+                                ))}
+                            </ul>
 
-                                <div className="flex justify-between items-center py-4 border-t border-[#E4E9EE] mb-4">
-                                    <span className="text-xl font-semibold text-[#0B0F0E]">Total (COD)</span>
-                                    <span className="text-2xl font-bold text-[#C85A3A]">৳{total}</span>
+                            <dl className="space-y-2.5 text-sm mb-4">
+                                <div className="flex justify-between">
+                                    <dt className="text-muted">Subtotal</dt>
+                                    <dd className="font-medium text-ink tabular-nums">৳{subtotal}</dd>
                                 </div>
-
-                                {/* Payment method */}
-                                <div className="bg-[#F7F7F7] p-4 rounded-lg mb-6">
-                                    <p className="text-sm font-semibold text-[#0B0F0E] mb-2">Payment Method</p>
-                                    <div className="flex items-center gap-2">
-                                        <div className="w-5 h-5 rounded-full border-2 border-[#C85A3A] flex items-center justify-center">
-                                            <div className="w-3 h-3 rounded-full bg-[#C85A3A]" />
-                                        </div>
-                                        <span className="text-[#0B0F0E] font-medium text-sm">
-                                            Cash on Delivery (COD)
-                                        </span>
-                                    </div>
+                                <div className="flex justify-between">
+                                    <dt className="text-muted">Delivery</dt>
+                                    <dd className="font-medium text-ink tabular-nums">৳{deliveryCharge}</dd>
                                 </div>
-
-                                {blockReason && (
-                                    <div role="alert" className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-                                        {blockReason}
+                                {tax > 0 && (
+                                    <div className="flex justify-between">
+                                        <dt className="text-muted">Tax ({taxPercentage}%)</dt>
+                                        <dd className="font-medium text-ink tabular-nums">৳{tax}</dd>
                                     </div>
                                 )}
-                                <button
-                                    type="submit"
-                                    disabled={isSubmitting || !!blockReason || settingsLoading}
-                                    className="w-full px-8 py-4 bg-[#C85A3A] text-white rounded-lg text-lg font-semibold transition-all hover:bg-[#A84830] hover:-translate-y-0.5 hover:shadow-lg disabled:opacity-60 disabled:cursor-not-allowed disabled:translate-y-0 flex items-center justify-center gap-2"
-                                >
-                                    {isSubmitting ? (
-                                        <><FaSpinner className="animate-spin" /> Placing Order…</>
-                                    ) : (
-                                        'Place Order'
-                                    )}
-                                </button>
+                            </dl>
 
-                                <p className="text-xs text-center text-[#818B9C] mt-4">
-                                    By placing your order you agree to our terms and conditions
-                                </p>
+                            <div className="flex justify-between items-baseline py-4 border-t border-line mb-4">
+                                <span className="text-base font-semibold text-ink">Total (COD)</span>
+                                <span className="text-2xl font-semibold text-brand tabular-nums">৳{total}</span>
                             </div>
-                        </div>
+
+                            {/* Payment method */}
+                            <div className="flex items-center gap-3 rounded-control border border-brand/30 bg-brand-soft p-3 mb-5">
+                                <span className="flex h-9 w-9 items-center justify-center rounded-control bg-surface text-brand shrink-0">
+                                    <FaMoneyBillWave className="h-4 w-4" />
+                                </span>
+                                <div>
+                                    <p className="text-sm font-semibold text-ink">Cash on Delivery (COD)</p>
+                                    <p className="text-xs text-muted">Pay when your order arrives</p>
+                                </div>
+                            </div>
+
+                            {blockReason && (
+                                <Alert tone="danger" role="alert" className="mb-4">{blockReason}</Alert>
+                            )}
+                            <Button
+                                type="submit"
+                                size="lg"
+                                fullWidth
+                                disabled={isSubmitting || !!blockReason || settingsLoading}
+                                loading={isSubmitting}
+                                loadingText="Placing Order…"
+                            >
+                                Place Order
+                            </Button>
+
+                            <p className="flex items-center justify-center gap-1.5 text-xs text-center text-muted mt-3">
+                                <FaLock className="h-3 w-3" />
+                                By placing your order you agree to our terms and conditions
+                            </p>
+                        </Card>
                     </div>
                 </form>
-            </div>
+            </Container>
         </div>
     );
 };

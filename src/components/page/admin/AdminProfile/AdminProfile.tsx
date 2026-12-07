@@ -3,12 +3,15 @@
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { FaUser, FaEnvelope, FaLock, FaStore, FaPhone, FaCamera, FaSpinner } from 'react-icons/fa';
+import { FaUser, FaLock, FaStore } from 'react-icons/fa';
 import { adminAuthHeaders } from '@/lib/adminAuth';
 import api from '@/lib/api';
-import { passwordRules } from '@/lib/validation/password';
+import { passwordRules, PASSWORD_HINT } from '@/lib/validation/password';
 import { useToast } from '@/providers/ToastProvider';
 import { getApiErrorMessage } from '@/lib/apiError';
+import {
+    Button, Card, PageHeader, Field, Input, PasswordInput, Textarea, Badge, Skeleton, cn,
+} from '@/components/ui';
 
 interface ProfileFormValues {
     fullName: string;
@@ -29,9 +32,19 @@ interface PasswordFormValues {
     confirmPassword: string;
 }
 
+type Tab = 'profile' | 'store' | 'password';
+const TABS: { id: Tab; label: string; icon: typeof FaUser }[] = [
+    { id: 'profile', label: 'Personal Info', icon: FaUser },
+    { id: 'store', label: 'Store Info', icon: FaStore },
+    { id: 'password', label: 'Change Password', icon: FaLock },
+];
+
+const initials = (name?: string) =>
+    (name || 'Admin').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('');
+
 const AdminProfile = () => {
     const queryClient = useQueryClient();
-    const [activeTab, setActiveTab] = useState<'profile' | 'store' | 'password'>('profile');
+    const [activeTab, setActiveTab] = useState<Tab>('profile');
     const { showSuccess, showError } = useToast();
 
     // ── Fetch admin profile ────────────────────────────────────────────────────
@@ -50,7 +63,7 @@ const AdminProfile = () => {
         register: registerProfile,
         handleSubmit: handleSubmitProfile,
         reset: resetProfile,
-        formState: { errors: profileErrors },
+        formState: { errors: profileErrors, isDirty: profileDirty },
     } = useForm<ProfileFormValues>();
 
     useEffect(() => {
@@ -87,7 +100,6 @@ const AdminProfile = () => {
         register: registerStore,
         handleSubmit: handleSubmitStore,
         reset: resetStore,
-        formState: { errors: {} },
     } = useForm<StoreFormValues>();
 
     useEffect(() => {
@@ -154,231 +166,139 @@ const AdminProfile = () => {
         },
     });
 
-
-    if (isLoading) {
-        return (
-            <div className="bg-[#F7F7F7] min-h-screen flex items-center justify-center">
-                <FaSpinner className="animate-spin w-8 h-8 text-[#C85A3A]" />
-            </div>
-        );
-    }
+    const roleLabel = adminData?.role === 'super_admin' ? 'Super Admin' : 'Admin';
 
     return (
-        <div className="bg-[#F7F7F7] min-h-screen ps-4 py-4">
-            <div className="max-w-300 mx-auto">
-                <div className="mb-8">
-                    <h1 className="text-3xl font-bold text-[#0B0F0E] mb-2">Admin Profile</h1>
-                    <p className="text-[#818B9C]">Manage your account and store settings</p>
-                </div>
+        <div>
+            <PageHeader title="Admin Profile" description="Manage your account and store settings" />
 
-                <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
-                    {/* Sidebar */}
-                    <div className="lg:col-span-1">
-                        <div className="bg-white border border-[#E4E9EE] rounded-lg p-4">
-                            <div className="flex flex-col items-center mb-6">
-                                <div className="relative">
-                                    <div className="w-32 h-32 rounded-full bg-[#F6F6F6] flex items-center justify-center overflow-hidden border-4 border-white shadow-lg">
-                                        <FaUser className="w-16 h-16 text-[#818B9C]" />
-                                    </div>
-                                    <div className="absolute bottom-0 right-0 w-10 h-10 bg-gray-300 text-gray-500 rounded-full flex items-center justify-center cursor-not-allowed" title="Upload disabled">
-                                        <FaCamera className="w-4 h-4" />
-                                    </div>
-                                </div>
-                                <h3 className="text-lg font-semibold text-[#0B0F0E] mt-4">
-                                    {adminData?.fullName || 'Admin'}
-                                </h3>
-                                <p className="text-sm text-[#818B9C]">{adminData?.email}</p>
-                                <span className="mt-2 text-xs bg-[#C85A3A]/10 text-[#C85A3A] px-3 py-1 rounded-full font-semibold">
-                                    {adminData?.role === 'super_admin' ? 'Super Admin' : 'Admin'}
-                                </span>
+            <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 sm:gap-6">
+                {/* Summary + section nav */}
+                <Card className="lg:col-span-1 p-5 h-fit">
+                    {isLoading ? (
+                        <div className="flex flex-col items-center gap-3"><Skeleton className="h-20 w-20 rounded-full" /><Skeleton className="h-4 w-32" /></div>
+                    ) : (
+                        <div className="flex lg:flex-col items-center gap-4 lg:gap-0 lg:text-center">
+                            <div className="flex h-16 w-16 lg:h-20 lg:w-20 shrink-0 items-center justify-center rounded-full bg-ink text-white text-xl font-semibold">
+                                {initials(adminData?.fullName)}
                             </div>
-
-                            <nav className="space-y-2">
-                                {[
-                                    { id: 'profile', label: 'Personal Info', icon: FaUser },
-                                    { id: 'store', label: 'Store Info', icon: FaStore },
-                                    { id: 'password', label: 'Change Password', icon: FaLock },
-                                ].map(({ id, label, icon: Icon }) => (
-                                    <button
-                                        key={id}
-                                        onClick={() => setActiveTab(id as any)}
-                                        className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${activeTab === id ? 'bg-[#C85A3A] text-white' : 'text-[#0B0F0E] hover:bg-[#F7F7F7]'}`}
-                                    >
-                                        <Icon />
-                                        <span className="font-medium">{label}</span>
-                                    </button>
-                                ))}
-                            </nav>
+                            <div className="min-w-0 lg:mt-3">
+                                <h2 className="text-base font-semibold text-ink truncate">{adminData?.fullName || 'Admin'}</h2>
+                                <p className="text-sm text-muted truncate">{adminData?.email}</p>
+                                <Badge tone="brand" className="mt-2">{roleLabel}</Badge>
+                            </div>
                         </div>
-                    </div>
+                    )}
 
-                    {/* Main Content */}
-                    <div className="lg:col-span-3">
+                    <nav aria-label="Profile sections" className="mt-5 pt-4 border-t border-line flex lg:flex-col gap-1 overflow-x-auto scroll-thin">
+                        {TABS.map(({ id, label, icon: Icon }) => (
+                            <button
+                                key={id}
+                                type="button"
+                                onClick={() => setActiveTab(id)}
+                                aria-current={activeTab === id ? 'page' : undefined}
+                                className={cn(
+                                    'flex items-center gap-2.5 rounded-control px-3 h-10 text-sm font-medium whitespace-nowrap transition-colors duration-150',
+                                    activeTab === id ? 'bg-brand-soft text-brand-strong' : 'text-ink-soft hover:bg-canvas hover:text-ink',
+                                )}
+                            >
+                                <Icon className="h-3.5 w-3.5 shrink-0" />
+                                {label}
+                            </button>
+                        ))}
+                    </nav>
+                </Card>
 
-                        {/* Personal Info */}
-                        {activeTab === 'profile' && (
-                            <div className="bg-white border border-[#E4E9EE] rounded-lg p-4">
-                                <h2 className="text-2xl font-bold text-[#0B0F0E] mb-2">Personal Information</h2>
-                                <p className="text-sm text-[#818B9C] mb-6">
-                                    Your login email is <span className="font-semibold text-[#0B0F0E]">{adminData?.email}</span> — to change it, update it here and use the new email to log in next time.
-                                </p>
+                {/* Main Content */}
+                <Card className="lg:col-span-3 p-5 sm:p-6 animate-fade-in" key={activeTab}>
+                    {isLoading ? (
+                        <div className="space-y-4"><Skeleton className="h-6 w-48" />{[0, 1, 2].map(i => <Skeleton key={i} className="h-11 w-full" />)}</div>
+                    ) : activeTab === 'profile' ? (
+                        <>
+                            <h2 className="text-lg font-semibold text-ink">Personal Information</h2>
+                            <p className="mt-1 mb-6 text-sm text-muted">
+                                Your login email is <span className="font-medium text-ink">{adminData?.email}</span>.
+                            </p>
 
-                                <form onSubmit={handleSubmitProfile((d) => updateProfileMutation.mutate(d))} className="space-y-6">
-                                    <div className="flex flex-col gap-2">
-                                        <label className="text-base font-medium text-[#0B0F0E] flex items-center gap-2">
-                                            <FaUser className="text-[#C85A3A]" /> Full Name
-                                        </label>
-                                        <input
-                                            type="text"
-                                            {...registerProfile('fullName', { required: 'Full name is required' })}
-                                            className="px-4 py-3 border border-[#E4E9EE] rounded-lg text-base focus:outline-none focus:border-[#C85A3A] focus:ring-2 focus:ring-[#C85A3A]/20"
-                                        />
-                                        {profileErrors.fullName && <span className="text-sm text-red-500">{profileErrors.fullName.message}</span>}
-                                    </div>
+                            <form onSubmit={handleSubmitProfile((d) => updateProfileMutation.mutate(d))} className="space-y-5 max-w-xl" noValidate>
+                                <Field label="Full Name" required error={profileErrors.fullName?.message}>
+                                    {(f) => <Input id={f.id} aria-describedby={f.describedBy} invalid={f.invalid} autoComplete="name" {...registerProfile('fullName', { required: 'Full name is required' })} />}
+                                </Field>
+                                <Field label="Email" hint="Used for login. Email cannot be changed from here for security reasons.">
+                                    {(f) => <Input id={f.id} aria-describedby={f.describedBy} type="email" disabled {...registerProfile('email')} />}
+                                </Field>
+                                <Field label="Phone">
+                                    {(f) => <Input id={f.id} type="tel" autoComplete="tel" {...registerProfile('phone')} />}
+                                </Field>
+                                <div className="flex gap-2 pt-1">
+                                    <Button type="submit" loading={updateProfileMutation.isPending}>Save Changes</Button>
+                                    {profileDirty && (
+                                        <Button
+                                            variant="ghost"
+                                            onClick={() => adminData && resetProfile({ fullName: adminData.fullName || '', email: adminData.email || '', phone: adminData.phone || '' })}
+                                        >
+                                            Discard
+                                        </Button>
+                                    )}
+                                </div>
+                            </form>
+                        </>
+                    ) : activeTab === 'store' ? (
+                        <>
+                            <h2 className="text-lg font-semibold text-ink">Store Information</h2>
+                            <p className="mt-1 mb-6 text-sm text-muted">Contact details for your store.</p>
 
-                                    <div className="flex flex-col gap-2">
-                                        <label className="text-base font-medium text-[#0B0F0E] flex items-center gap-2">
-                                            <FaEnvelope className="text-[#C85A3A]" /> Email
-                                            <span className="text-xs text-[#818B9C] font-normal">(used for login)</span>
-                                        </label>
-                                        <input
-                                            type="email"
-                                            disabled
-                                            {...registerProfile('email')}
-                                            className="px-4 py-3 border border-[#E4E9EE] rounded-lg text-base bg-[#F7F7F7] cursor-not-allowed"
-                                        />
-                                        <span className="text-xs text-[#818B9C]">Email cannot be changed from here for security reasons</span>
-                                    </div>
+                            <form onSubmit={handleSubmitStore((d) => updateStoreMutation.mutate(d))} className="space-y-5 max-w-xl">
+                                <Field label="Store Name">
+                                    {(f) => <Input id={f.id} {...registerStore('storeName')} placeholder="e.g. Karughor" />}
+                                </Field>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <Field label="Store Email">
+                                        {(f) => <Input id={f.id} type="email" {...registerStore('storeEmail')} placeholder="support@karughor.com" />}
+                                    </Field>
+                                    <Field label="Store Phone">
+                                        {(f) => <Input id={f.id} type="tel" {...registerStore('storePhone')} placeholder="+880 1XXXXXXXXX" />}
+                                    </Field>
+                                </div>
+                                <Field label="Store Address">
+                                    {(f) => <Textarea id={f.id} rows={3} {...registerStore('storeAddress')} placeholder="Dhaka, Bangladesh" />}
+                                </Field>
+                                <Button type="submit" loading={updateStoreMutation.isPending}>Update Store Info</Button>
+                            </form>
+                        </>
+                    ) : (
+                        <>
+                            <h2 className="text-lg font-semibold text-ink">Change Password</h2>
+                            <p className="mt-1 mb-6 text-sm text-muted">
+                                Your new password will be used for all future logins at <span className="font-medium text-ink">/admin/login</span>.
+                            </p>
 
-                                    <div className="flex flex-col gap-2">
-                                        <label className="text-base font-medium text-[#0B0F0E] flex items-center gap-2">
-                                            <FaPhone className="text-[#C85A3A]" /> Phone
-                                        </label>
-                                        <input
-                                            type="tel"
-                                            {...registerProfile('phone')}
-                                            className="px-4 py-3 border border-[#E4E9EE] rounded-lg text-base focus:outline-none focus:border-[#C85A3A] focus:ring-2 focus:ring-[#C85A3A]/20"
-                                        />
-                                    </div>
-
-                                    <button
-                                        type="submit"
-                                        disabled={updateProfileMutation.isPending}
-                                        className="w-full md:w-auto px-8 py-3 bg-[#C85A3A] text-white rounded-lg font-semibold hover:bg-[#A84830] transition-all disabled:opacity-50 flex items-center gap-2"
-                                    >
-                                        {updateProfileMutation.isPending && <FaSpinner className="animate-spin" />}
-                                        Save Changes
-                                    </button>
-                                </form>
-                            </div>
-                        )}
-
-                        {/* Store Info */}
-                        {activeTab === 'store' && (
-                            <div className="bg-white border border-[#E4E9EE] rounded-lg p-6 md:p-8">
-                                <h2 className="text-2xl font-bold text-[#0B0F0E] mb-6">Store Information</h2>
-
-                                <form onSubmit={handleSubmitStore((d) => updateStoreMutation.mutate(d))} className="space-y-6">
-                                    <div className="flex flex-col gap-2">
-                                        <label className="text-base font-medium text-[#0B0F0E]">Store Name</label>
-                                        <input
-                                            type="text"
-                                            {...registerStore('storeName')}
-                                            placeholder="e.g. Karughor"
-                                            className="px-4 py-3 border border-[#E4E9EE] rounded-lg text-base focus:outline-none focus:border-[#C85A3A] focus:ring-2 focus:ring-[#C85A3A]/20"
-                                        />
-                                    </div>
-                                    <div className="flex flex-col gap-2">
-                                        <label className="text-base font-medium text-[#0B0F0E]">Store Email</label>
-                                        <input
-                                            type="email"
-                                            {...registerStore('storeEmail')}
-                                            placeholder="support@karughor.com"
-                                            className="px-4 py-3 border border-[#E4E9EE] rounded-lg text-base focus:outline-none focus:border-[#C85A3A] focus:ring-2 focus:ring-[#C85A3A]/20"
-                                        />
-                                    </div>
-                                    <div className="flex flex-col gap-2">
-                                        <label className="text-base font-medium text-[#0B0F0E]">Store Phone</label>
-                                        <input
-                                            type="tel"
-                                            {...registerStore('storePhone')}
-                                            placeholder="+880 1XXXXXXXXX"
-                                            className="px-4 py-3 border border-[#E4E9EE] rounded-lg text-base focus:outline-none focus:border-[#C85A3A] focus:ring-2 focus:ring-[#C85A3A]/20"
-                                        />
-                                    </div>
-                                    <div className="flex flex-col gap-2">
-                                        <label className="text-base font-medium text-[#0B0F0E]">Store Address</label>
-                                        <textarea
-                                            rows={3}
-                                            {...registerStore('storeAddress')}
-                                            placeholder="Dhaka, Bangladesh"
-                                            className="px-4 py-3 border border-[#E4E9EE] rounded-lg text-base focus:outline-none focus:border-[#C85A3A] focus:ring-2 focus:ring-[#C85A3A]/20 resize-none"
-                                        />
-                                    </div>
-                                    <button
-                                        type="submit"
-                                        disabled={updateStoreMutation.isPending}
-                                        className="w-full md:w-auto px-8 py-3 bg-[#C85A3A] text-white rounded-lg font-semibold hover:bg-[#A84830] transition-all disabled:opacity-50 flex items-center gap-2"
-                                    >
-                                        {updateStoreMutation.isPending && <FaSpinner className="animate-spin" />}
-                                        Update Store Info
-                                    </button>
-                                </form>
-                            </div>
-                        )}
-
-                        {/* Change Password */}
-                        {activeTab === 'password' && (
-                            <div className="bg-white border border-[#E4E9EE] rounded-lg p-6 md:p-8">
-                                <h2 className="text-2xl font-bold text-[#0B0F0E] mb-2">Change Password</h2>
-                                <p className="text-sm text-[#818B9C] mb-6">
-                                    Your new password will be used for all future logins at <span className="font-semibold text-[#0B0F0E]">/admin/login</span>.
-                                </p>
-
-                                <form onSubmit={handleSubmitPassword((d) => changePasswordMutation.mutate(d))} className="space-y-6">
-                                    <div className="flex flex-col gap-2">
-                                        <label className="text-base font-medium text-[#0B0F0E]">Current Password</label>
-                                        <input
-                                            type="password"
-                                            {...registerPassword('currentPassword', { required: 'Current password is required' })}
-                                            className="px-4 py-3 border border-[#E4E9EE] rounded-lg text-base focus:outline-none focus:border-[#C85A3A] focus:ring-2 focus:ring-[#C85A3A]/20"
-                                        />
-                                        {passwordErrors.currentPassword && <span className="text-sm text-red-500">{passwordErrors.currentPassword.message}</span>}
-                                    </div>
-                                    <div className="flex flex-col gap-2">
-                                        <label className="text-base font-medium text-[#0B0F0E]">New Password</label>
-                                        <input
-                                            type="password"
-                                            {...registerPassword('newPassword', passwordRules)}
-                                            className="px-4 py-3 border border-[#E4E9EE] rounded-lg text-base focus:outline-none focus:border-[#C85A3A] focus:ring-2 focus:ring-[#C85A3A]/20"
-                                        />
-                                        {passwordErrors.newPassword && <span className="text-sm text-red-500">{passwordErrors.newPassword.message}</span>}
-                                    </div>
-                                    <div className="flex flex-col gap-2">
-                                        <label className="text-base font-medium text-[#0B0F0E]">Confirm New Password</label>
-                                        <input
-                                            type="password"
+                            <form onSubmit={handleSubmitPassword((d) => changePasswordMutation.mutate(d))} className="space-y-5 max-w-xl" noValidate>
+                                <Field label="Current Password" required error={passwordErrors.currentPassword?.message}>
+                                    {(f) => <PasswordInput id={f.id} aria-describedby={f.describedBy} invalid={f.invalid} autoComplete="current-password" {...registerPassword('currentPassword', { required: 'Current password is required' })} />}
+                                </Field>
+                                <Field label="New Password" required error={passwordErrors.newPassword?.message} hint={PASSWORD_HINT}>
+                                    {(f) => <PasswordInput id={f.id} aria-describedby={f.describedBy} invalid={f.invalid} autoComplete="new-password" {...registerPassword('newPassword', passwordRules)} />}
+                                </Field>
+                                <Field label="Confirm New Password" required error={passwordErrors.confirmPassword?.message}>
+                                    {(f) => (
+                                        <PasswordInput
+                                            id={f.id}
+                                            aria-describedby={f.describedBy}
+                                            invalid={f.invalid}
+                                            autoComplete="new-password"
                                             {...registerPassword('confirmPassword', {
                                                 required: 'Please confirm password',
                                                 validate: (v) => v === newPassword || 'Passwords do not match',
                                             })}
-                                            className="px-4 py-3 border border-[#E4E9EE] rounded-lg text-base focus:outline-none focus:border-[#C85A3A] focus:ring-2 focus:ring-[#C85A3A]/20"
                                         />
-                                        {passwordErrors.confirmPassword && <span className="text-sm text-red-500">{passwordErrors.confirmPassword.message}</span>}
-                                    </div>
-                                    <button
-                                        type="submit"
-                                        disabled={changePasswordMutation.isPending}
-                                        className="w-full md:w-auto px-8 py-3 bg-[#C85A3A] text-white rounded-lg font-semibold hover:bg-[#A84830] transition-all disabled:opacity-50 flex items-center gap-2"
-                                    >
-                                        {changePasswordMutation.isPending && <FaSpinner className="animate-spin" />}
-                                        Change Password
-                                    </button>
-                                </form>
-                            </div>
-                        )}
-                    </div>
-                </div>
+                                    )}
+                                </Field>
+                                <Button type="submit" loading={changePasswordMutation.isPending}>Change Password</Button>
+                            </form>
+                        </>
+                    )}
+                </Card>
             </div>
         </div>
     );

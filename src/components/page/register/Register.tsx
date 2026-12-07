@@ -6,10 +6,10 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { FaEye, FaEyeSlash } from 'react-icons/fa';
 import { authService } from '@/lib/authService';
-import { passwordSchema } from '@/lib/validation/password';
+import { passwordSchema, PASSWORD_HINT } from '@/lib/validation/password';
 import { getApiErrorMessage } from '@/lib/apiError';
+import { Alert, Button, Field, Input, PasswordInput } from '@/components/ui';
 
 // ─── Schema ───────────────────────────────────────────────────────────────────
 
@@ -35,17 +35,10 @@ const registerSchema = z
 
 type RegisterForm = z.infer<typeof registerSchema>;
 
-// ─── Input class ──────────────────────────────────────────────────────────────
-
-const inputCls =
-    'px-4 py-3 border border-[#E4E9EE] rounded-lg text-base transition-all duration-300 focus:outline-none focus:border-[#C85A3A] focus:ring-2 focus:ring-[#C85A3A]/20';
-
 // ─── Component ────────────────────────────────────────────────────────────────
 
 const Register = () => {
     const router = useRouter();
-    const [showPassword, setShowPassword] = useState(false);
-    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [serverError, setServerError] = useState('');
 
     const {
@@ -74,159 +67,51 @@ const Register = () => {
     };
 
     return (
-        <div className="bg-white w-full min-h-screen flex items-center justify-center py-12 px-4">
-            <div className="max-w-120 w-full">
-                <div className="bg-white border border-[#E4E9EE] rounded-lg p-8 md:p-10">
-                    <h1 className="text-3xl md:text-4xl font-semibold text-[#0B0F0E] mb-8 text-center">
-                        Create Account
-                    </h1>
+        <div className="bg-canvas w-full min-h-[calc(100vh-4rem)] flex items-center justify-center py-12 px-4">
+            <div className="max-w-md w-full animate-page-in">
+                <div className="text-center mb-6">
+                    <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-ink">Create Account</h1>
+                    <p className="mt-1 text-sm text-muted">Save your details and follow your orders in one place.</p>
+                </div>
 
-                    {serverError && (
-                        <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-                            {serverError}
-                        </div>
-                    )}
+                <div className="bg-surface border border-line rounded-dialog p-6 sm:p-8 shadow-raised">
+                    {serverError && <Alert tone="danger" role="alert" className="mb-5">{serverError}</Alert>}
 
-                    <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-6" noValidate>
-                        {/* Full Name */}
-                        <div className="flex flex-col gap-2">
-                            <label className="text-base font-medium text-[#0B0F0E]">
-                                Full Name
-                            </label>
-                            <input
-                                type="text"
-                                placeholder="Enter your full name"
-                                autoComplete="name"
-                                {...register('fullName')}
-                                className={inputCls}
-                            />
-                            {errors.fullName && (
-                                <span className="text-sm text-red-500">
-                                    {errors.fullName.message}
-                                </span>
-                            )}
-                        </div>
+                    <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-5" noValidate>
+                        <Field label="Full Name" required error={errors.fullName?.message}>
+                            {(f) => <Input id={f.id} aria-describedby={f.describedBy} invalid={f.invalid} type="text" placeholder="Enter your full name" autoComplete="name" {...register('fullName')} />}
+                        </Field>
 
-                        {/* Phone */}
-                        <div className="flex flex-col gap-2">
-                            <label className="text-base font-medium text-[#0B0F0E]">
-                                Phone Number
-                            </label>
-                            <input
-                                type="tel"
-                                placeholder="Enter your phone number"
-                                autoComplete="tel"
-                                {...register('phone')}
-                                className={inputCls}
-                            />
-                            {errors.phone && (
-                                <span className="text-sm text-red-500">
-                                    {errors.phone.message}
-                                </span>
-                            )}
-                        </div>
+                        <Field label="Phone Number" required error={errors.phone?.message}>
+                            {(f) => <Input id={f.id} aria-describedby={f.describedBy} invalid={f.invalid} type="tel" inputMode="tel" placeholder="Enter your phone number" autoComplete="tel" {...register('phone')} />}
+                        </Field>
 
-                        {/* Email (optional) */}
-                        <div className="flex flex-col gap-2">
-                            <label className="text-base font-medium text-[#0B0F0E]">
-                                Email Address{' '}
-                                <span className="text-[#818B9C] font-normal">(Optional)</span>
-                            </label>
-                            <input
-                                type="email"
-                                placeholder="Enter your email (optional)"
-                                autoComplete="email"
-                                {...register('email')}
-                                className={inputCls}
-                            />
-                            {errors.email && (
-                                <span className="text-sm text-red-500">
-                                    {errors.email.message}
-                                </span>
-                            )}
-                        </div>
-
-                        {/* Password */}
-                        <div className="flex flex-col gap-2">
-                            <label className="text-base font-medium text-[#0B0F0E]">
-                                Password
-                            </label>
-                            <div className="relative">
-                                <input
-                                    type={showPassword ? 'text' : 'password'}
-                                    placeholder="Enter your password"
-                                    autoComplete="new-password"
-                                    {...register('password')}
-                                    className={`w-full pr-12 ${inputCls}`}
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => setShowPassword((p) => !p)}
-                                    className="absolute right-4 top-1/2 -translate-y-1/2 text-[#818B9C] hover:text-[#C85A3A]"
-                                    aria-label="Toggle password visibility"
-                                >
-                                    {showPassword ? <FaEyeSlash /> : <FaEye />}
-                                </button>
-                            </div>
-                            {errors.password && (
-                                <span className="text-sm text-red-500">
-                                    {errors.password.message}
-                                </span>
-                            )}
-                        </div>
-
-                        {/* Confirm Password */}
-                        <div className="flex flex-col gap-2">
-                            <label className="text-base font-medium text-[#0B0F0E]">
-                                Confirm Password
-                            </label>
-                            <div className="relative">
-                                <input
-                                    type={showConfirmPassword ? 'text' : 'password'}
-                                    placeholder="Confirm your password"
-                                    autoComplete="new-password"
-                                    {...register('confirmPassword')}
-                                    className={`w-full pr-12 ${inputCls}`}
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => setShowConfirmPassword((p) => !p)}
-                                    className="absolute right-4 top-1/2 -translate-y-1/2 text-[#818B9C] hover:text-[#C85A3A]"
-                                    aria-label="Toggle confirm password visibility"
-                                >
-                                    {showConfirmPassword ? <FaEyeSlash /> : <FaEye />}
-                                </button>
-                            </div>
-                            {errors.confirmPassword && (
-                                <span className="text-sm text-red-500">
-                                    {errors.confirmPassword.message}
-                                </span>
-                            )}
-                        </div>
-
-                        {/* Submit */}
-                        <button
-                            type="submit"
-                            disabled={isSubmitting}
-                            className="w-full px-8 py-4 bg-[#C85A3A] text-white rounded-lg text-lg font-semibold transition-all duration-300 hover:bg-[#A84830] hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(200,90,58,0.3)] disabled:opacity-50 disabled:cursor-not-allowed disabled:translate-y-0 mt-2"
+                        <Field
+                            label={<>Email Address <span className="font-normal text-muted">(Optional)</span></>}
+                            error={errors.email?.message}
+                            hint="Needed to reset your password by email."
                         >
-                            {isSubmitting ? 'Creating Account…' : 'Create Account'}
-                        </button>
+                            {(f) => <Input id={f.id} aria-describedby={f.describedBy} invalid={f.invalid} type="email" placeholder="Enter your email (optional)" autoComplete="email" {...register('email')} />}
+                        </Field>
 
-                        {/* Login link */}
-                        <div className="text-center mt-2">
-                            <span className="text-base text-[#818B9C]">
-                                Already have an account?{' '}
-                            </span>
-                            <Link
-                                href="/login"
-                                className="text-base font-semibold text-[#C85A3A] hover:underline"
-                            >
-                                Login
-                            </Link>
-                        </div>
+                        <Field label="Password" required error={errors.password?.message} hint={PASSWORD_HINT}>
+                            {(f) => <PasswordInput id={f.id} aria-describedby={f.describedBy} invalid={f.invalid} placeholder="Enter your password" autoComplete="new-password" {...register('password')} />}
+                        </Field>
+
+                        <Field label="Confirm Password" required error={errors.confirmPassword?.message}>
+                            {(f) => <PasswordInput id={f.id} aria-describedby={f.describedBy} invalid={f.invalid} placeholder="Confirm your password" autoComplete="new-password" {...register('confirmPassword')} />}
+                        </Field>
+
+                        <Button type="submit" size="lg" fullWidth loading={isSubmitting} loadingText="Creating Account…" className="mt-1">
+                            Create Account
+                        </Button>
                     </form>
                 </div>
+
+                <p className="mt-6 text-center text-sm text-muted">
+                    Already have an account?{' '}
+                    <Link href="/login" className="font-semibold text-brand hover:text-brand-strong">Login</Link>
+                </p>
             </div>
         </div>
     );

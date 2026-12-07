@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { passwordSchema as passwordPolicy } from '@/lib/validation/password';
+import { passwordSchema as passwordPolicy, PASSWORD_HINT } from '@/lib/validation/password';
 import { useSearchParams } from 'next/navigation';
 import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
@@ -9,11 +9,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-    FaUser, FaPhone, FaEnvelope, FaMapMarkerAlt,
-    FaCamera, FaEdit, FaBox, FaHeart, FaLock,
-    FaTimesCircle,
+    FaUser, FaEdit, FaBox, FaHeart, FaLock,
+    FaTimesCircle, FaSignOutAlt, FaClock,
 } from 'react-icons/fa';
-import { MdKeyboardArrowRight } from 'react-icons/md';
 import { useAuthStore } from '@/store/authStore';
 import { type UpdateProfileData } from '@/lib/userService';
 import { authService } from '@/lib/authService';
@@ -22,8 +20,11 @@ import api from '@/lib/api';
 import { ProductCard } from '@/components/common/ProductCard';
 import { useToast } from '@/providers/ToastProvider';
 import { useLikedProducts } from '@/hooks/useLikedProducts';
-import { useScrollLock } from '@/hooks/useScrollLock';
 import { getApiErrorMessage } from '@/lib/apiError';
+import {
+    Breadcrumbs, Button, Card, ConfirmDialog, Container, EmptyState, ErrorState, Field, Input,
+    LinkButton, OrderStatusBadge, PasswordInput, Skeleton, Spinner, Textarea, cn,
+} from '@/components/ui';
 
 // ─── Schemas ──────────────────────────────────────────────────────────────────
 
@@ -52,14 +53,6 @@ type PasswordFormValues = z.infer<typeof passwordSchema>;
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const STATUS_BADGES: Record<string, string> = {
-    new: 'bg-blue-100 text-blue-700',
-    confirmed: 'bg-yellow-100 text-yellow-700',
-    shipped: 'bg-purple-100 text-purple-700',
-    delivered: 'bg-green-100 text-green-700',
-    cancelled: 'bg-red-100 text-red-700',
-};
-
 const CANCELLABLE_STATUSES = ['new', 'confirmed'];
 const CANCEL_WINDOW_MINUTES = 60;
 
@@ -72,10 +65,6 @@ const NAV_ITEMS = [
 
 type Tab = (typeof NAV_ITEMS)[number]['id'];
 
-const inputCls =
-    'px-4 py-3 border border-[#E4E9EE] rounded-lg text-base transition-all duration-300 focus:outline-none focus:border-[#C85A3A] focus:ring-2 focus:ring-[#C85A3A]/20';
-const disabledInputCls = `${inputCls} disabled:bg-[#F7F7F7] disabled:cursor-not-allowed`;
-
 function canCancelOrder(order: any): boolean {
     if (!CANCELLABLE_STATUSES.includes(order.status)) return false;
     const placed = new Date(order.orderDate || order.createdAt).getTime();
@@ -86,6 +75,9 @@ function minutesLeft(order: any): number {
     const placed = new Date(order.orderDate || order.createdAt).getTime();
     return Math.max(0, Math.round(CANCEL_WINDOW_MINUTES - (Date.now() - placed) / 60000));
 }
+
+const initials = (name?: string) =>
+    (name || 'U').split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('');
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
@@ -102,7 +94,6 @@ const UserProfile = () => {
     const [cancellingId, setCancellingId] = useState<string | null>(null);
     const [cancelConfirmId, setCancelConfirmId] = useState<string | null>(null);
     const { isLiked, toggleLike } = useLikedProducts();
-    useScrollLock(!!cancelConfirmId);
 
     // ── Queries ────────────────────────────────────────────────────────────────
 
@@ -121,6 +112,7 @@ const UserProfile = () => {
         isLoading: ordersLoading,
         error: ordersError,
         refetch: refetchOrders,
+        isFetching: ordersFetching,
     } = useQuery({
         queryKey: ['userOrders'],
         queryFn: async () => {
@@ -219,7 +211,7 @@ const UserProfile = () => {
         register: registerPassword,
         handleSubmit: handleSubmitPassword,
         reset: resetPassword,
-        formState: { errors: passwordErrors },
+        formState: { errors: passwordErrors, isSubmitting: passwordSubmitting },
     } = useForm<PasswordFormValues>({ resolver: zodResolver(passwordSchema) });
 
     // ── Handlers ───────────────────────────────────────────────────────────────
@@ -267,8 +259,9 @@ const UserProfile = () => {
 
     if (profileLoading) {
         return (
-            <div className="bg-[#F7F7F7] w-full min-h-screen flex items-center justify-center">
-                <div className="text-lg text-[#818B9C]">Loading profile...</div>
+            <div className="bg-canvas w-full min-h-screen flex flex-col items-center justify-center gap-3 text-muted">
+                <Spinner className="h-6 w-6 text-brand" />
+                <p className="text-sm">Loading profile...</p>
             </div>
         );
     }
@@ -277,182 +270,160 @@ const UserProfile = () => {
     const orders: any[] = ordersData?.data?.orders ?? [];
     const wishlist: any[] = wishlistData?.data?.wishlist ?? [];
 
+    const sectionTitle = (title: string, action?: React.ReactNode, description?: React.ReactNode) => (
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-6">
+            <div>
+                <h2 className="text-lg md:text-xl font-semibold text-ink">{title}</h2>
+                {description && <div className="mt-1 text-sm text-muted">{description}</div>}
+            </div>
+            {action}
+        </div>
+    );
+
     // ── Render ─────────────────────────────────────────────────────────────────
 
     return (
-        <div className="bg-[#F7F7F7] w-full min-h-screen py-12 px-4">
-            <div className="max-w-300 mx-auto">
-                {/* Breadcrumb */}
-                <nav className="flex items-center gap-2 text-sm md:text-base font-medium text-[#818B9C] select-none flex-wrap mb-8">
-                    <Link href="/" className="text-[#C85A3A] hover:underline">Home</Link>
-                    <MdKeyboardArrowRight className="text-[#818B9C]" />
-                    <span className="text-[#0B0F0E] font-semibold">My Profile</span>
-                </nav>
+        <div className="bg-canvas w-full min-h-screen py-8 md:py-12">
+            <Container>
+                <Breadcrumbs className="mb-6" items={[{ label: 'Home', href: '/' }, { label: 'My Profile' }]} />
 
-                <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+                <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 lg:gap-8 items-start">
 
                     {/* ── Sidebar ── */}
-                    <div className="lg:col-span-1">
-                        <div className="bg-white border border-[#E4E9EE] rounded-lg p-6">
-                            <div className="flex flex-col items-center mb-6">
-                                <div className="relative">
-                                    <div className="w-32 h-32 rounded-full bg-[#F6F6F6] flex items-center justify-center overflow-hidden border-4 border-white shadow-lg">
-                                        {currentUser?.profileImage ? (
-                                            <Image
-                                                src={currentUser.profileImage}
-                                                alt={currentUser.fullName}
-                                                width={128}
-                                                height={128}
-                                                className="object-cover rounded-full"
-                                                priority
-                                            />
-                                        ) : (
-                                            <FaUser className="w-16 h-16 text-[#818B9C]" />
-                                        )}
-                                    </div>
-                                    <div className="absolute bottom-0 right-0 w-10 h-10 bg-gray-300 text-gray-500 rounded-full flex items-center justify-center cursor-not-allowed">
-                                        <FaCamera className="w-4 h-4" />
-                                    </div>
-                                </div>
-                                <h3 className="text-lg font-semibold text-[#0B0F0E] mt-4">
-                                    {currentUser?.fullName || 'User'}
-                                </h3>
-                                <p className="text-sm text-[#818B9C]">{currentUser?.phone}</p>
+                    <Card as="aside" className="lg:col-span-1 p-5 lg:sticky lg:top-24">
+                        <div className="flex lg:flex-col items-center gap-4 lg:gap-0 lg:text-center">
+                            <div className="w-16 h-16 lg:w-20 lg:h-20 rounded-full bg-ink text-white flex items-center justify-center overflow-hidden shrink-0 text-xl font-semibold">
+                                {currentUser?.profileImage ? (
+                                    <Image
+                                        src={currentUser.profileImage}
+                                        alt={currentUser.fullName}
+                                        width={80}
+                                        height={80}
+                                        className="object-cover w-full h-full"
+                                        priority
+                                    />
+                                ) : (
+                                    initials(currentUser?.fullName)
+                                )}
                             </div>
-
-                            <nav className="space-y-2">
-                                {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
-                                    <button
-                                        key={id}
-                                        onClick={() => setActiveTab(id)}
-                                        className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${activeTab === id
-                                            ? 'bg-[#C85A3A] text-white'
-                                            : 'text-[#0B0F0E] hover:bg-[#F7F7F7]'
-                                            }`}
-                                    >
-                                        <Icon />
-                                        <span className="font-medium">{label}</span>
-                                    </button>
-                                ))}
-                            </nav>
-
-                            <button
-                                onClick={handleLogout}
-                                disabled={isLoggingOut}
-                                className="w-full mt-6 px-4 py-3 border border-red-500 text-red-500 rounded-lg font-medium hover:bg-red-50 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                                {isLoggingOut ? 'Logging out...' : 'Logout'}
-                            </button>
+                            <div className="min-w-0 lg:mt-3">
+                                <h3 className="text-base font-semibold text-ink truncate">{currentUser?.fullName || 'User'}</h3>
+                                <p className="text-sm text-muted">{currentUser?.phone}</p>
+                            </div>
                         </div>
-                    </div>
+
+                        <nav aria-label="Account sections" className="mt-5 pt-4 border-t border-line flex lg:flex-col gap-1 overflow-x-auto scroll-thin -mx-1 px-1">
+                            {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
+                                <button
+                                    key={id}
+                                    type="button"
+                                    onClick={() => setActiveTab(id)}
+                                    aria-current={activeTab === id ? 'page' : undefined}
+                                    className={cn(
+                                        'flex items-center gap-2.5 rounded-control px-3 h-10 text-sm font-medium whitespace-nowrap transition-colors duration-150 shrink-0',
+                                        activeTab === id ? 'bg-brand-soft text-brand-strong' : 'text-ink-soft hover:bg-canvas hover:text-ink',
+                                    )}
+                                >
+                                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                                    {label}
+                                </button>
+                            ))}
+                        </nav>
+
+                        <Button
+                            variant="danger-soft"
+                            fullWidth
+                            className="mt-4 justify-start"
+                            onClick={handleLogout}
+                            loading={isLoggingOut}
+                            loadingText="Logging out..."
+                            leftIcon={<FaSignOutAlt className="h-3.5 w-3.5" />}
+                        >
+                            Logout
+                        </Button>
+                    </Card>
 
                     {/* ── Main Content ── */}
-                    <div className="lg:col-span-3">
+                    <Card as="section" className="lg:col-span-3 p-5 md:p-7 animate-fade-in" key={activeTab}>
 
                         {/* ── Profile Tab ── */}
                         {activeTab === 'profile' && (
-                            <div className="bg-white border border-[#E4E9EE] rounded-lg p-6 md:p-8">
-                                <div className="flex items-center justify-between mb-6">
-                                    <h2 className="text-2xl font-bold text-[#0B0F0E]">Profile Information</h2>
-                                    <button
+                            <>
+                                {sectionTitle(
+                                    'Profile Information',
+                                    <Button
+                                        variant={isEditing ? 'secondary' : 'outline'}
+                                        size="sm"
                                         onClick={() => setIsEditing(!isEditing)}
-                                        className="flex items-center gap-2 px-4 py-2 border border-[#C85A3A] text-[#C85A3A] rounded-lg hover:bg-[#C85A3A] hover:text-white transition-all"
+                                        leftIcon={isEditing ? undefined : <FaEdit className="h-3.5 w-3.5" />}
                                     >
-                                        <FaEdit />
                                         {isEditing ? 'Cancel' : 'Edit'}
-                                    </button>
-                                </div>
+                                    </Button>,
+                                    isEditing ? 'Update your details, then save.' : 'Your contact and delivery details, used to pre-fill checkout.',
+                                )}
 
-                                <form onSubmit={handleSubmit(onSubmitProfile)} className="space-y-6">
-                                    <div className="flex flex-col gap-2">
-                                        <label className="text-base font-medium text-[#0B0F0E] flex items-center gap-2">
-                                            <FaUser className="text-[#C85A3A]" /> Full Name
-                                        </label>
-                                        <input type="text" disabled={!isEditing} {...register('fullName')} className={disabledInputCls} />
-                                        {errors.fullName && <span className="text-sm text-red-500">{errors.fullName.message}</span>}
+                                <form onSubmit={handleSubmit(onSubmitProfile)} className="space-y-5 max-w-2xl" noValidate>
+                                    <Field label="Full Name" error={errors.fullName?.message}>
+                                        {(f) => <Input id={f.id} aria-describedby={f.describedBy} invalid={f.invalid} type="text" autoComplete="name" disabled={!isEditing} {...register('fullName')} />}
+                                    </Field>
+
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                        <Field label="Phone Number" hint="Phone number cannot be changed">
+                                            {(f) => <Input id={f.id} aria-describedby={f.describedBy} type="tel" disabled {...register('phone')} />}
+                                        </Field>
+                                        <Field label="Email (Optional)" error={errors.email?.message}>
+                                            {(f) => <Input id={f.id} aria-describedby={f.describedBy} invalid={f.invalid} type="email" autoComplete="email" disabled={!isEditing} {...register('email')} />}
+                                        </Field>
+                                        <Field label="City">
+                                            {(f) => <Input id={f.id} type="text" autoComplete="address-level2" disabled={!isEditing} {...register('city')} />}
+                                        </Field>
+                                        <Field label="Area">
+                                            {(f) => <Input id={f.id} type="text" autoComplete="address-level3" disabled={!isEditing} {...register('area')} />}
+                                        </Field>
                                     </div>
 
-                                    <div className="flex flex-col gap-2">
-                                        <label className="text-base font-medium text-[#0B0F0E] flex items-center gap-2">
-                                            <FaPhone className="text-[#C85A3A]" /> Phone Number
-                                        </label>
-                                        <input type="tel" disabled {...register('phone')} className="px-4 py-3 border border-[#E4E9EE] rounded-lg text-base bg-[#F7F7F7] cursor-not-allowed" />
-                                        <span className="text-xs text-[#818B9C]">Phone number cannot be changed</span>
-                                    </div>
-
-                                    <div className="flex flex-col gap-2">
-                                        <label className="text-base font-medium text-[#0B0F0E] flex items-center gap-2">
-                                            <FaEnvelope className="text-[#C85A3A]" /> Email (Optional)
-                                        </label>
-                                        <input type="email" disabled={!isEditing} {...register('email')} className={disabledInputCls} />
-                                        {errors.email && <span className="text-sm text-red-500">{errors.email.message}</span>}
-                                    </div>
-
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                        <div className="flex flex-col gap-2">
-                                            <label className="text-base font-medium text-[#0B0F0E]">City</label>
-                                            <input type="text" disabled={!isEditing} {...register('city')} className={disabledInputCls} />
-                                        </div>
-                                        <div className="flex flex-col gap-2">
-                                            <label className="text-base font-medium text-[#0B0F0E]">Area</label>
-                                            <input type="text" disabled={!isEditing} {...register('area')} className={disabledInputCls} />
-                                        </div>
-                                    </div>
-
-                                    <div className="flex flex-col gap-2">
-                                        <label className="text-base font-medium text-[#0B0F0E] flex items-center gap-2">
-                                            <FaMapMarkerAlt className="text-[#C85A3A]" /> Address
-                                        </label>
-                                        <textarea rows={3} disabled={!isEditing} {...register('address')} className={`${disabledInputCls} resize-none`} />
-                                    </div>
+                                    <Field label="Address">
+                                        {(f) => <Textarea id={f.id} rows={3} autoComplete="street-address" disabled={!isEditing} className="resize-none" {...register('address')} />}
+                                    </Field>
 
                                     {isEditing && (
-                                        <button
-                                            type="submit"
-                                            disabled={updateProfileMutation.isPending}
-                                            className="w-full md:w-auto px-8 py-3 bg-[#C85A3A] text-white rounded-lg font-semibold hover:bg-[#A84830] transition-all disabled:opacity-50"
-                                        >
-                                            {updateProfileMutation.isPending ? 'Saving...' : 'Save Changes'}
-                                        </button>
+                                        <Button type="submit" loading={updateProfileMutation.isPending} loadingText="Saving...">
+                                            Save Changes
+                                        </Button>
                                     )}
                                 </form>
-                            </div>
+                            </>
                         )}
 
                         {/* ── Orders Tab ── */}
                         {activeTab === 'orders' && (
-                            <div className="bg-white border border-[#E4E9EE] rounded-lg p-6 md:p-8">
-                                <h2 className="text-2xl font-bold text-[#0B0F0E] mb-2">My Orders</h2>
-                                {/* CRIT-02: only orders placed while logged in belong to the account */}
-                                <p className="text-sm text-[#818B9C] mb-6">
-                                    Orders placed without logging in don&apos;t appear here.{' '}
-                                    <Link href="/track-order" className="text-[#C85A3A] hover:underline">
-                                        Track a guest order
-                                    </Link>
-                                </p>
+                            <>
+                                {sectionTitle(
+                                    'My Orders',
+                                    undefined,
+                                    // CRIT-02: only orders placed while logged in belong to the account
+                                    <>
+                                        Orders placed without logging in don&apos;t appear here.{' '}
+                                        <Link href="/track-order" className="font-medium text-brand hover:text-brand-strong">
+                                            Track a guest order
+                                        </Link>
+                                    </>,
+                                )}
 
                                 {ordersLoading ? (
                                     <div className="space-y-4">
                                         {Array.from({ length: 3 }).map((_, i) => (
-                                            <div key={i} className="h-32 bg-gray-100 rounded-lg animate-pulse" />
+                                            <Skeleton key={i} className="h-36 w-full rounded-card" />
                                         ))}
                                     </div>
                                 ) : ordersError ? (
-                                    <div className="text-center py-16 text-[#818B9C]">
-                                        <FaBox className="w-16 h-16 mx-auto mb-4 text-[#E4E9EE]" />
-                                        <p className="font-semibold text-red-500">Could not load orders</p>
-                                        <p className="text-sm mt-1">
-                                            {getApiErrorMessage(ordersError, 'Please try again.')}
-                                        </p>
-                                        <button
-                                            onClick={() => refetchOrders()}
-                                            className="mt-4 px-5 py-2 bg-[#C85A3A] text-white rounded-lg text-sm font-semibold hover:bg-[#A84830] transition-colors"
-                                        >
-                                            Retry
-                                        </button>
-                                    </div>
+                                    <ErrorState
+                                        message={<><span className="block font-semibold text-red-600">Could not load orders</span>{getApiErrorMessage(ordersError, 'Please try again.')}</>}
+                                        onRetry={() => refetchOrders()}
+                                        retrying={ordersFetching}
+                                    />
                                 ) : orders.length > 0 ? (
-                                    <div className="space-y-4">
+                                    <ul className="space-y-4">
                                         {orders.map((order: any) => {
                                             const cancellable = canCancelOrder(order);
                                             const minsLeft = cancellable ? minutesLeft(order) : 0;
@@ -460,121 +431,121 @@ const UserProfile = () => {
                                                 cancellingId === order._id && cancelOrderMutation.isPending;
 
                                             return (
-                                                <div
+                                                <li
                                                     key={order._id}
-                                                    className="border border-[#E4E9EE] rounded-lg p-5 hover:shadow-md transition-shadow"
+                                                    className="rounded-card border border-line transition-[box-shadow,border-color] duration-200 hover:border-line-strong hover:shadow-raised"
                                                 >
-                                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                                                    <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-line bg-canvas/50 rounded-t-card">
                                                         <div>
-                                                            <h3 className="text-base font-semibold text-[#0B0F0E]">
+                                                            <h3 className="text-sm font-semibold text-ink font-mono">
                                                                 {order.orderNumber}
                                                             </h3>
-                                                            <p className="text-xs text-[#818B9C] mt-0.5">
+                                                            <p className="text-xs text-muted mt-0.5">
                                                                 Placed on{' '}
                                                                 {new Date(order.orderDate || order.createdAt).toLocaleDateString('en-GB', {
                                                                     day: '2-digit', month: 'short', year: 'numeric',
                                                                 })}
                                                             </p>
                                                         </div>
-                                                        <span className={`self-start sm:self-auto px-3 py-1 rounded-full text-xs font-semibold ${STATUS_BADGES[order.status] || STATUS_BADGES.new}`}>
-                                                            {order.status.charAt(0).toUpperCase() + order.status.slice(1)}
-                                                        </span>
+                                                        <OrderStatusBadge status={order.status} />
                                                     </div>
 
-                                                    {/* Items preview */}
-                                                    <div className="flex flex-wrap gap-2 mb-4">
-                                                        {order.items?.slice(0, 3).map((item: any, idx: number) => (
-                                                            <div key={idx} className="flex items-center gap-2 bg-[#F7F7F7] rounded-md px-3 py-1.5 text-xs text-[#0B0F0E]">
-                                                                {item.productImage && (
-                                                                    <Image
-                                                                        src={item.productImage}
-                                                                        alt={item.productName || ''}
-                                                                        width={24}
-                                                                        height={24}
-                                                                        className="rounded object-cover"
-                                                                    />
-                                                                )}
-                                                                <span className="line-clamp-1 max-w-[120px]">{item.productName}</span>
-                                                                <span className="text-[#818B9C]">×{item.quantity}</span>
-                                                            </div>
-                                                        ))}
-                                                        {order.items?.length > 3 && (
-                                                            <span className="text-xs text-[#818B9C] self-center">
-                                                                +{order.items.length - 3} more
-                                                            </span>
-                                                        )}
-                                                    </div>
-
-                                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-[#E4E9EE]">
-                                                        <div className="flex gap-6">
-                                                            <div>
-                                                                <p className="text-xs text-[#818B9C] mb-0.5">Total</p>
-                                                                <p className="text-base font-bold text-[#C85A3A]">৳{order.total}</p>
-                                                                {order.tax > 0 && (
-                                                                    <p className="text-xs text-[#818B9C]">incl. ৳{order.tax} tax</p>
-                                                                )}
-                                                            </div>
-                                                            <div>
-                                                                <p className="text-xs text-[#818B9C] mb-0.5">Items</p>
-                                                                <p className="text-base font-semibold text-[#0B0F0E]">{order.items?.length}</p>
-                                                            </div>
-                                                            <div>
-                                                                <p className="text-xs text-[#818B9C] mb-0.5">Payment</p>
-                                                                <p className="text-base font-semibold text-[#0B0F0E]">COD</p>
-                                                            </div>
+                                                    <div className="p-4 sm:p-5">
+                                                        {/* Items preview */}
+                                                        <div className="flex flex-wrap gap-2 mb-4">
+                                                            {order.items?.slice(0, 3).map((item: any, idx: number) => (
+                                                                <div key={idx} className="flex items-center gap-2 rounded-control bg-canvas px-2.5 py-1.5 text-xs text-ink">
+                                                                    {item.productImage && (
+                                                                        <Image
+                                                                            src={item.productImage}
+                                                                            alt={item.productName || ''}
+                                                                            width={24}
+                                                                            height={24}
+                                                                            className="rounded object-cover"
+                                                                        />
+                                                                    )}
+                                                                    <span className="line-clamp-1 max-w-[140px]">{item.productName}</span>
+                                                                    <span className="text-muted">×{item.quantity}</span>
+                                                                </div>
+                                                            ))}
+                                                            {order.items?.length > 3 && (
+                                                                <span className="text-xs text-muted self-center">
+                                                                    +{order.items.length - 3} more
+                                                                </span>
+                                                            )}
                                                         </div>
 
-                                                        {cancellable && (
-                                                            <div className="flex flex-col items-end gap-1">
-                                                                <button
-                                                                    onClick={() => setCancelConfirmId(order._id)}
-                                                                    disabled={isCancelling}
-                                                                    className="flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-red-600 border border-red-300 rounded-lg hover:bg-red-50 transition-all disabled:opacity-50"
-                                                                >
-                                                                    <FaTimesCircle className="w-3.5 h-3.5" />
-                                                                    Cancel Order
-                                                                </button>
-                                                                <span className="text-xs text-[#818B9C]">Window closes in {minsLeft} min</span>
-                                                            </div>
-                                                        )}
+                                                        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                                                            <dl className="flex gap-6">
+                                                                <div>
+                                                                    <dt className="text-xs text-muted mb-0.5">Total</dt>
+                                                                    <dd className="text-base font-semibold text-ink tabular-nums">৳{order.total}</dd>
+                                                                    {order.tax > 0 && (
+                                                                        <dd className="text-xs text-muted">incl. ৳{order.tax} tax</dd>
+                                                                    )}
+                                                                </div>
+                                                                <div>
+                                                                    <dt className="text-xs text-muted mb-0.5">Items</dt>
+                                                                    <dd className="text-base font-semibold text-ink">{order.items?.length}</dd>
+                                                                </div>
+                                                                <div>
+                                                                    <dt className="text-xs text-muted mb-0.5">Payment</dt>
+                                                                    <dd className="text-base font-semibold text-ink">COD</dd>
+                                                                </div>
+                                                            </dl>
 
-                                                        {order.status === 'cancelled' && order.cancelledAt && (
-                                                            <p className="text-xs text-red-400">
-                                                                Cancelled on {new Date(order.cancelledAt).toLocaleDateString('en-GB')}
-                                                            </p>
-                                                        )}
+                                                            {cancellable && (
+                                                                <div className="flex flex-col sm:items-end gap-1">
+                                                                    <Button
+                                                                        variant="secondary"
+                                                                        size="sm"
+                                                                        className="text-red-600 hover:text-red-700 hover:border-red-200 hover:bg-red-50"
+                                                                        onClick={() => setCancelConfirmId(order._id)}
+                                                                        disabled={isCancelling}
+                                                                        leftIcon={<FaTimesCircle className="w-3.5 h-3.5" />}
+                                                                    >
+                                                                        Cancel Order
+                                                                    </Button>
+                                                                    <span className="inline-flex items-center gap-1 text-xs text-muted">
+                                                                        <FaClock className="h-3 w-3" /> Window closes in {minsLeft} min
+                                                                    </span>
+                                                                </div>
+                                                            )}
+
+                                                            {order.status === 'cancelled' && order.cancelledAt && (
+                                                                <p className="text-xs text-red-600">
+                                                                    Cancelled on {new Date(order.cancelledAt).toLocaleDateString('en-GB')}
+                                                                </p>
+                                                            )}
+                                                        </div>
                                                     </div>
-                                                </div>
+                                                </li>
                                             );
                                         })}
-                                    </div>
+                                    </ul>
                                 ) : (
-                                    <div className="text-center py-16 text-[#818B9C]">
-                                        <FaBox className="w-16 h-16 mx-auto mb-4 text-[#E4E9EE]" />
-                                        <p className="font-semibold">No orders yet</p>
-                                        <p className="text-sm mt-1">When you place your first order it will appear here.</p>
-                                        <Link href="/products">
-                                            <button className="mt-5 px-6 py-2.5 bg-[#C85A3A] text-white rounded-lg text-sm font-semibold hover:bg-[#A84830] transition-colors">
-                                                Browse Products
-                                            </button>
-                                        </Link>
-                                    </div>
+                                    <EmptyState
+                                        icon={<FaBox />}
+                                        title="No orders yet"
+                                        description="When you place your first order it will appear here."
+                                        action={<LinkButton href="/products" size="sm">Browse Products</LinkButton>}
+                                    />
                                 )}
-                            </div>
+                            </>
                         )}
 
                         {/* ── Wishlist Tab ── */}
                         {activeTab === 'wishlist' && (
-                            <div className="bg-white border border-[#E4E9EE] rounded-lg p-6 md:p-8">
-                                <h2 className="text-2xl font-bold text-[#0B0F0E] mb-6">My Wishlist</h2>
+                            <>
+                                {sectionTitle('My Wishlist', undefined, wishlist.length > 0 ? `${wishlist.length} saved item${wishlist.length !== 1 ? 's' : ''}` : undefined)}
                                 {wishlistLoading ? (
-                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                    <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
                                         {Array.from({ length: 3 }).map((_, i) => (
-                                            <div key={i} className="h-64 bg-gray-100 rounded-lg animate-pulse" />
+                                            <Skeleton key={i} className="h-64 w-full rounded-card" />
                                         ))}
                                     </div>
                                 ) : wishlist.length > 0 ? (
-                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                    <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
                                         {wishlist.map((product: any) => (
                                             <ProductCard
                                                 key={product._id}
@@ -590,79 +561,51 @@ const UserProfile = () => {
                                         ))}
                                     </div>
                                 ) : (
-                                    <div className="text-center py-16 text-[#818B9C]">
-                                        <FaHeart className="w-16 h-16 mx-auto mb-4 text-[#E4E9EE]" />
-                                        <p className="font-semibold">Your wishlist is empty</p>
-                                        <p className="text-sm mt-1">Heart a product to save it here.</p>
-                                        <Link href="/products">
-                                            <button className="mt-5 px-6 py-2.5 bg-[#C85A3A] text-white rounded-lg text-sm font-semibold hover:bg-[#A84830] transition-colors">
-                                                Browse Products
-                                            </button>
-                                        </Link>
-                                    </div>
+                                    <EmptyState
+                                        icon={<FaHeart />}
+                                        title="Your wishlist is empty"
+                                        description="Heart a product to save it here."
+                                        action={<LinkButton href="/products" size="sm">Browse Products</LinkButton>}
+                                    />
                                 )}
-                            </div>
+                            </>
                         )}
 
                         {/* ── Password Tab ── */}
                         {activeTab === 'password' && (
-                            <div className="bg-white border border-[#E4E9EE] rounded-lg p-6 md:p-8">
-                                <h2 className="text-2xl font-bold text-[#0B0F0E] mb-6">Change Password</h2>
-                                <form onSubmit={handleSubmitPassword(onSubmitPassword)} className="space-y-6">
+                            <>
+                                {sectionTitle('Change Password', undefined, PASSWORD_HINT)}
+                                <form onSubmit={handleSubmitPassword(onSubmitPassword)} className="space-y-5 max-w-md" noValidate>
                                     {[
-                                        { name: 'currentPassword' as const, label: 'Current Password' },
-                                        { name: 'newPassword' as const, label: 'New Password' },
-                                        { name: 'confirmPassword' as const, label: 'Confirm New Password' },
-                                    ].map(({ name, label }) => (
-                                        <div key={name} className="flex flex-col gap-2">
-                                            <label className="text-base font-medium text-[#0B0F0E]">{label}</label>
-                                            <input type="password" {...registerPassword(name)} className={inputCls} />
-                                            {passwordErrors[name] && (
-                                                <span className="text-sm text-red-500">{passwordErrors[name]?.message}</span>
-                                            )}
-                                        </div>
+                                        { name: 'currentPassword' as const, label: 'Current Password', auto: 'current-password' },
+                                        { name: 'newPassword' as const, label: 'New Password', auto: 'new-password' },
+                                        { name: 'confirmPassword' as const, label: 'Confirm New Password', auto: 'new-password' },
+                                    ].map(({ name, label, auto }) => (
+                                        <Field key={name} label={label} error={passwordErrors[name]?.message}>
+                                            {(f) => <PasswordInput id={f.id} aria-describedby={f.describedBy} invalid={f.invalid} autoComplete={auto} {...registerPassword(name)} />}
+                                        </Field>
                                     ))}
-                                    <button type="submit" className="w-full md:w-auto px-8 py-3 bg-[#C85A3A] text-white rounded-lg font-semibold hover:bg-[#A84830] transition-all">
+                                    <Button type="submit" loading={passwordSubmitting}>
                                         Change Password
-                                    </button>
+                                    </Button>
                                 </form>
-                            </div>
+                            </>
                         )}
-                    </div>
+                    </Card>
                 </div>
-            </div>
+            </Container>
 
             {/* ── Cancel Confirm Modal ── */}
-            {cancelConfirmId && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-                    <div className="bg-white rounded-xl p-6 w-full max-w-sm shadow-xl">
-                        <div className="flex items-center gap-3 mb-4">
-                            <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center shrink-0">
-                                <FaTimesCircle className="text-red-500 w-5 h-5" />
-                            </div>
-                            <h3 className="text-lg font-bold text-[#0B0F0E]">Cancel Order?</h3>
-                        </div>
-                        <p className="text-sm text-[#818B9C] mb-6">
-                            Are you sure you want to cancel this order? This action cannot be undone.
-                        </p>
-                        <div className="flex gap-3">
-                            <button
-                                onClick={() => setCancelConfirmId(null)}
-                                className="flex-1 px-4 py-2.5 border border-[#E4E9EE] text-[#0B0F0E] rounded-lg font-semibold hover:bg-[#F7F7F7] transition-all"
-                            >
-                                Keep Order
-                            </button>
-                            <button
-                                onClick={() => handleCancelOrder(cancelConfirmId)}
-                                disabled={cancelOrderMutation.isPending}
-                                className="flex-1 px-4 py-2.5 bg-red-600 text-white rounded-lg font-semibold hover:bg-red-700 transition-all disabled:opacity-60"
-                            >
-                                {cancelOrderMutation.isPending ? 'Cancelling...' : 'Yes, Cancel'}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
+            <ConfirmDialog
+                open={!!cancelConfirmId}
+                onClose={() => setCancelConfirmId(null)}
+                onConfirm={() => cancelConfirmId && handleCancelOrder(cancelConfirmId)}
+                title="Cancel Order?"
+                description="Are you sure you want to cancel this order? This action cannot be undone."
+                confirmLabel="Yes, Cancel"
+                cancelLabel="Keep Order"
+                loading={cancelOrderMutation.isPending}
+            />
         </div>
     );
 };
