@@ -1,9 +1,149 @@
 @import "tailwindcss";
 
-:root {
-  --font-clash: "Clash Grotesk", sans-serif;
+/* ───────────────────────────────────────────────────────────────────────────
+   Karughor design tokens — the single source for colour, radius, shadow and
+   motion. Components use these through Tailwind utilities (bg-brand,
+   text-muted, border-line, rounded-card, shadow-card, duration-base…), never
+   raw hex values.
+   ─────────────────────────────────────────────────────────────────────────── */
+@theme {
+  --font-sans: var(--font-clash), ui-sans-serif, system-ui, sans-serif;
+
+  /* Brand — terracotta */
+  --color-brand: #c85a3a;
+  --color-brand-strong: #a84830;
+  --color-brand-soft: #fff5f2;
+  --color-brand-subtle: #fff9f7;
+  --color-brand-muted: #f6dcd3;
+
+  /* Neutrals */
+  --color-ink: #0b0f0e;
+  --color-ink-soft: #344054;
+  --color-muted: #667085; /* ≥4.5:1 on white and canvas */
+  --color-subtle: #98a2b3; /* icons and placeholders only, never body text */
+  --color-line: #e4e9ee;
+  --color-line-strong: #d0d5dd;
+  --color-canvas: #f7f7f7;
+  --color-surface: #ffffff;
+
+  /* Radius */
+  --radius-control: 0.5rem; /* inputs, buttons */
+  --radius-card: 0.75rem; /* cards, panels */
+  --radius-dialog: 1rem; /* modals, sheets */
+
+  /* Elevation */
+  --shadow-card: 0 1px 2px 0 rgb(16 24 40 / 0.04);
+  --shadow-raised: 0 4px 12px -2px rgb(16 24 40 / 0.08), 0 2px 4px -2px rgb(16 24 40 / 0.04);
+  --shadow-overlay: 0 20px 40px -8px rgb(16 24 40 / 0.18), 0 8px 16px -8px rgb(16 24 40 / 0.08);
+
+  /* Motion */
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 280ms;
+
+  --animate-fade-in: fade-in var(--duration-base) var(--ease-out-soft) both;
+  --animate-dialog-in: dialog-in var(--duration-base) var(--ease-out-soft) both;
+  --animate-sheet-in: sheet-in var(--duration-slow) var(--ease-out-soft) both;
+  --animate-toast-in: toast-in var(--duration-slow) var(--ease-out-soft) both;
+  --animate-pop-in: pop-in var(--duration-fast) var(--ease-out-soft) both;
+  --animate-page-in: page-in var(--duration-slow) var(--ease-out-soft) both;
+  --animate-shimmer: shimmer 1.4s ease-in-out infinite;
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes dialog-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes sheet-in {
+    from { transform: translateX(-100%); }
+    to { transform: none; }
+  }
+  @keyframes toast-in {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes pop-in {
+    from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes page-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes shimmer {
+    0% { background-position: 100% 0; }
+    100% { background-position: -100% 0; }
+  }
 }
 
-body {
-  font-family: var(--font-clash);
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    background: var(--color-surface);
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: var(--color-brand-muted);
+    color: var(--color-ink);
+  }
+
+  /* One visible focus ring for every interactive element, keyboard only. */
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: none; /* inputs draw their own ring (see .ui-input) */
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  label[for] {
+    cursor: pointer;
+  }
+
+  input[type="number"]::-webkit-inner-spin-button,
+  input[type="number"]::-webkit-outer-spin-button {
+    opacity: 0.5;
+  }
+}
+
+@layer components {
+  /* Skeleton block: a calm shimmer instead of a blinking pulse. */
+  .skeleton {
+    border-radius: 0.375rem;
+    background: linear-gradient(90deg, #eef0f3 25%, #f6f7f9 37%, #eef0f3 63%);
+    background-size: 400% 100%;
+    animation: var(--animate-shimmer);
+  }
+
+  /* Thin, unobtrusive scrollbars inside panels (sidebar, menus, dialogs). */
+  .scroll-thin {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+}
+
+/* Respect the user's reduced-motion preference everywhere. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

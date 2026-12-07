@@ -1,13 +1,17 @@
+import { Skeleton } from '@/components/ui/Feedback';
+
 export default function ProductDetailsSkeleton() {
     return (
-        <div className="max-w-300 mx-auto px-6 py-10 animate-pulse">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-10">
-                <div className="aspect-square bg-gray-200 rounded-lg" />
+        <div className="max-w-300 mx-auto px-4 sm:px-6 xl:px-0 py-8 md:py-10" aria-busy="true">
+            <Skeleton className="h-4 w-64" />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 md:gap-12 mt-8">
+                <Skeleton className="aspect-square w-full rounded-card" />
                 <div className="flex flex-col gap-4">
-                    <div className="h-8 bg-gray-200 rounded w-3/4" />
-                    <div className="h-6 bg-gray-200 rounded w-1/4" />
-                    <div className="h-24 bg-gray-200 rounded" />
-                    <div className="h-12 bg-gray-200 rounded w-1/2" />
+                    <Skeleton className="h-9 w-3/4" />
+                    <Skeleton className="h-5 w-1/4" />
+                    <Skeleton className="h-10 w-1/3" />
+                    <Skeleton className="h-24 w-full" />
+                    <Skeleton className="h-12 w-full" />
                 </div>
             </div>
         </div>

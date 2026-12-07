@@ -1,47 +1,57 @@
-'use client';
-
 import Image from 'next/image';
 import hero from '@/assets/hero.png';
-import { useRouter } from 'next/navigation';
+import { FaHandHoldingHeart, FaMoneyBillWave, FaTruck } from 'react-icons/fa';
+import { LinkButton } from '@/components/ui/Button';
+
+const HIGHLIGHTS = [
+    { icon: FaHandHoldingHeart, label: 'Handcrafted by artisans' },
+    { icon: FaMoneyBillWave, label: 'Cash on Delivery' },
+    { icon: FaTruck, label: 'Delivery across Bangladesh' },
+];
 
 const Hero = () => {
-
-    const router = useRouter();
-
-
     return (
-        <section className="bg-[#F7F7F7] overflow-hidden max-h-155">
-            <div className="max-w-300 mx-auto flex items-center gap-4 px-4 md:px-0 py-10">
+        <section className="bg-canvas overflow-hidden">
+            <div className="max-w-300 mx-auto px-4 sm:px-6 xl:px-0 py-10 sm:py-14 lg:py-16 grid items-center gap-8 md:grid-cols-[1.4fr_1fr] md:gap-10">
 
                 {/* Left Content */}
-                <div className="flex-0 basis-[60%] max-w-[60%] text-left">
-                    <h1 className="text-[#0B0F0E] text-[58px] font-semibold leading-[120%] -tracking-[0.2px]">
+                <div className="text-left animate-page-in">
+                    <span className="inline-flex items-center gap-2 rounded-full bg-surface px-3 py-1 text-xs font-semibold text-brand-strong ring-1 ring-inset ring-brand/20">
+                        <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-brand" />
+                        Made in Bangladesh
+                    </span>
+                    <h1 className="mt-4 text-ink text-[34px] sm:text-5xl lg:text-[58px] font-semibold leading-[1.12] tracking-tight">
                         Discover Bangladesh&apos;s Finest Handcrafted Treasures
                     </h1>
 
-                    <p className="text-[#818B9C] text-[18px] font-normal leading-[160%] max-w-146.25 mt-4">
-                        From <span className="font-medium text-[#0B0F0E]">Jute Rugs</span> to
-                        <span className="font-medium text-[#0B0F0E]"> Nakshi Kantha</span> — every piece tells a story of Bangladeshi artistry, crafted by skilled artisans and delivered to your doorstep.
+                    <p className="text-muted text-base sm:text-lg leading-relaxed max-w-xl mt-4">
+                        From <span className="font-medium text-ink">Jute Rugs</span> to
+                        <span className="font-medium text-ink"> Nakshi Kantha</span> — every piece tells a story of Bangladeshi artistry, crafted by skilled artisans and delivered to your doorstep.
                     </p>
 
-                    <div className="flex flex-wrap gap-4 mt-6">
-                        <button onClick={() => router.push('/products')} className="bg-[#C85A3A] text-white px-6 py-3 rounded-lg text-[18px] font-semibold transition hover:bg-[#A84830] cursor-pointer">
-                            Shop Now
-                        </button>
-                        <button onClick={() => router.push('/products')} className="bg-white text-[#C85A3A] px-6 py-3 rounded-lg text-[18px] font-semibold border border-[#C85A3A] transition hover:bg-[#C85A3A] hover:text-white cursor-pointer">
-                            View All
-                        </button>
+                    <div className="flex flex-wrap gap-3 mt-7">
+                        <LinkButton href="/products" size="lg">Shop Now</LinkButton>
+                        <LinkButton href="/products" size="lg" variant="outline">View All</LinkButton>
                     </div>
+
+                    <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-3">
+                        {HIGHLIGHTS.map(({ icon: Icon, label }) => (
+                            <li key={label} className="flex items-center gap-2 text-sm text-ink-soft">
+                                <Icon className="h-4 w-4 text-brand" aria-hidden />
+                                {label}
+                            </li>
+                        ))}
+                    </ul>
                 </div>
 
                 {/* Right Image */}
-                <div className="flex-0 basis-[40%] max-w-[40%] relative h-105">
+                <div className="relative h-64 sm:h-80 md:h-105">
                     <Image
                         src={hero}
-                        alt="Fashion Collection"
+                        alt="Handcrafted products from Bangladesh"
                         fill
                         priority
-                        sizes="(max-width: 768px) 100vw, 50vw"
+                        sizes="(max-width: 768px) 100vw, 40vw"
                         style={{ objectFit: 'contain' }}
                     />
                 </div>

@@ -1,0 +1,29 @@
+# QA-01: type-check and build every push / pull request.
+# Lint currently reports pre-existing errors (LOW-20), so it is informational
+# until those are fixed; remove `continue-on-error` then.
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+      # Placeholder API so the build never depends on (or calls) production.
+      NEXT_PUBLIC_API_URL: http://127.0.0.1:9/api
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run lint
+        continue-on-error: true
+      - run: npm run build

@@ -3,16 +3,19 @@
 import { useState, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-    FaSearch,
     FaPhone,
     FaEnvelope,
     FaMapMarkerAlt,
     FaEye,
-    FaExclamationTriangle,
+    FaUsers,
 } from 'react-icons/fa';
 import { adminAuthHeaders } from '@/lib/adminAuth';
 import api from '@/lib/api';
-import { useScrollLock } from '@/hooks/useScrollLock';
+import { getApiErrorMessage } from '@/lib/apiError';
+import {
+    Card, PageHeader, SearchInput, Select, Pagination, Modal, Alert, Badge, IconButton, Button,
+    Table, Th, Td, trClasses, TableSkeletonRows, EmptyState, ErrorState, Skeleton,
+} from '@/components/ui';
 
 interface DerivedCustomer {
     phone: string;
@@ -25,13 +28,29 @@ interface DerivedCustomer {
     lastOrder: string;
 }
 
+type SortKey = 'orders' | 'spent' | 'recent' | 'name';
+const SORTS: Record<SortKey, { label: string; compare: (a: DerivedCustomer, b: DerivedCustomer) => number }> = {
+    orders: { label: 'Most orders', compare: (a, b) => b.totalOrders - a.totalOrders },
+    spent: { label: 'Highest spend', compare: (a, b) => b.totalSpent - a.totalSpent },
+    recent: { label: 'Most recent order', compare: (a, b) => new Date(b.lastOrder).getTime() - new Date(a.lastOrder).getTime() },
+    name: { label: 'Name (A–Z)', compare: (a, b) => a.name.localeCompare(b.name) },
+};
+
+const PAGE_SIZE = 25;
+const formatDate = (d: string) => new Date(d).toLocaleDateString('en-GB');
+
+const CancelBadge = ({ count }: { count: number }) => (
+    <Badge tone={count >= 3 ? 'danger' : count > 0 ? 'warning' : 'success'}>{count}</Badge>
+);
+
 const CustomersManagement = () => {
     const [searchQuery, setSearchQuery] = useState('');
+    const [sortKey, setSortKey] = useState<SortKey>('orders');
+    const [page, setPage] = useState(1);
     const [selectedCustomer, setSelectedCustomer] = useState<DerivedCustomer | null>(null);
-    useScrollLock(!!selectedCustomer);
 
     // Fetch all orders and derive customer data from them
-    const { data: ordersRaw, isLoading } = useQuery({
+    const { data: ordersRaw, isLoading, isError, error, refetch, isFetching } = useQuery({
         queryKey: ['admin-all-orders-for-customers'],
         queryFn: async () => {
             const res = await api.get('/orders/admin/all?limit=1000', {
@@ -85,243 +104,220 @@ const CustomersManagement = () => {
     }, [ordersRaw]);
 
     const filteredCustomers = useMemo(() => {
-        if (!searchQuery.trim()) return customers;
-        const q = searchQuery.toLowerCase();
-        return customers.filter(
-            (c) =>
-                c.name.toLowerCase().includes(q) ||
-                c.phone.includes(q) ||
-                c.email?.toLowerCase().includes(q)
-        );
-    }, [customers, searchQuery]);
+        const q = searchQuery.trim().toLowerCase();
+        const list = q
+            ? customers.filter(
+                (c) =>
+                    c.name.toLowerCase().includes(q) ||
+                    c.phone.includes(q) ||
+                    c.email?.toLowerCase().includes(q)
+            )
+            : customers;
+        return [...list].sort(SORTS[sortKey].compare);
+    }, [customers, searchQuery, sortKey]);
 
     const frequentCancellers = customers.filter((c) => c.cancelledOrders >= 3);
+    const totalPages = Math.max(1, Math.ceil(filteredCustomers.length / PAGE_SIZE));
+    const currentPage = Math.min(page, totalPages);
+    const pageRows = filteredCustomers.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+    const repeatCustomers = customers.filter((c) => c.totalOrders > 1).length;
 
     return (
-        <div className="bg-[#F7F7F7] min-h-screen p-4">
-            <div className="max-w-350 mx-auto">
+        <div>
+            <PageHeader
+                title="Customers Management"
+                description={isLoading
+                    ? 'Loading customer data from orders...'
+                    : `${customers.length} unique customer${customers.length !== 1 ? 's' : ''} derived from orders`}
+            />
 
-                {/* Header */}
-                <div className="mb-8">
-                    <h1 className="text-3xl font-bold text-[#0B0F0E] mb-2">Customers Management</h1>
-                    <p className="text-[#818B9C]">
-                        {isLoading
-                            ? 'Loading customer data from orders...'
-                            : `${customers.length} unique customer${customers.length !== 1 ? 's' : ''} derived from orders`
-                        }
-                    </p>
-                </div>
-
-                {/* Frequent cancellers alert — only shown if there are any */}
-                {!isLoading && frequentCancellers.length > 0 && (
-                    <div className="bg-orange-50 border border-orange-200 rounded-lg p-6 mb-6">
-                        <div className="flex items-center gap-3 mb-4">
-                            <FaExclamationTriangle className="text-orange-600 w-6 h-6" />
-                            <h3 className="text-lg font-semibold text-orange-900">Frequent Cancellers</h3>
-                        </div>
-                        <p className="text-orange-700 mb-4">
-                            {frequentCancellers.length} customer{frequentCancellers.length !== 1 ? 's' : ''} with 3+ cancelled orders
-                        </p>
-                        <div className="space-y-2">
-                            {frequentCancellers.slice(0, 3).map((c) => (
-                                <div key={c.phone} className="flex justify-between items-center text-sm">
-                                    <span className="text-orange-900">{c.name}</span>
-                                    <span className="font-semibold text-orange-600">{c.cancelledOrders} cancelled</span>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                )}
-
-                {/* Search */}
-                <div className="bg-white border border-[#E4E9EE] rounded-lg p-4 mb-6">
-                    <div className="relative">
-                        <FaSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-[#818B9C]" />
-                        <input
-                            type="text"
-                            placeholder="Search by name, phone, or email..."
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            className="w-full pl-12 pr-4 py-3 border border-[#E4E9EE] rounded-lg focus:outline-none focus:border-[#C85A3A] focus:ring-2 focus:ring-[#C85A3A]/20"
-                        />
-                    </div>
-                </div>
-
-                {/* Loading skeleton */}
-                {isLoading && (
-                    <div className="bg-white border border-[#E4E9EE] rounded-lg p-6 space-y-4">
-                        {Array.from({ length: 5 }).map((_, i) => (
-                            <div key={i} className="h-16 bg-gray-100 rounded animate-pulse" />
+            {/* Frequent cancellers alert — only shown if there are any */}
+            {!isLoading && frequentCancellers.length > 0 && (
+                <Alert
+                    tone="warning"
+                    className="mb-6"
+                    title={`Frequent Cancellers: ${frequentCancellers.length} customer${frequentCancellers.length !== 1 ? 's' : ''} with 3+ cancelled orders`}
+                >
+                    <ul className="mt-1 space-y-0.5">
+                        {frequentCancellers.slice(0, 3).map((c) => (
+                            <li key={c.phone} className="flex justify-between gap-3">
+                                <button type="button" className="truncate underline-offset-2 hover:underline text-left" onClick={() => setSelectedCustomer(c)}>
+                                    {c.name} · {c.phone}
+                                </button>
+                                <span className="font-semibold shrink-0">{c.cancelledOrders} cancelled</span>
+                            </li>
                         ))}
-                    </div>
-                )}
+                    </ul>
+                </Alert>
+            )}
 
-                {/* Empty state — no orders yet */}
-                {!isLoading && customers.length === 0 && (
-                    <div className="bg-white border border-[#E4E9EE] rounded-lg p-16 text-center">
-                        <FaSearch className="w-12 h-12 mx-auto mb-4 text-[#E4E9EE]" />
-                        <p className="font-semibold text-[#0B0F0E] mb-2">No customer data yet</p>
-                        <p className="text-sm text-[#818B9C]">
-                            Customer info will appear here automatically once orders are placed.
-                        </p>
-                    </div>
-                )}
-
-                {/* Customers table — only shown if there are customers */}
-                {!isLoading && customers.length > 0 && (
-                    <div className="bg-white border border-[#E4E9EE] rounded-lg overflow-hidden">
-                        <div className="overflow-x-auto">
-                            <table className="w-full">
-                                <thead className="bg-[#F7F7F7]">
-                                    <tr>
-                                        <th className="text-left py-4 px-4 text-sm font-semibold text-[#0B0F0E]">Customer</th>
-                                        <th className="text-left py-4 px-4 text-sm font-semibold text-[#0B0F0E]">Contact</th>
-                                        <th className="text-center py-4 px-4 text-sm font-semibold text-[#0B0F0E]">Orders</th>
-                                        <th className="text-right py-4 px-4 text-sm font-semibold text-[#0B0F0E]">Total Spent</th>
-                                        <th className="text-center py-4 px-4 text-sm font-semibold text-[#0B0F0E]">Cancelled</th>
-                                        <th className="text-left py-4 px-4 text-sm font-semibold text-[#0B0F0E]">Last Order</th>
-                                        <th className="text-center py-4 px-4 text-sm font-semibold text-[#0B0F0E]">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {filteredCustomers.map((customer) => (
-                                        <tr
-                                            key={customer.phone}
-                                            className="border-t border-[#E4E9EE] hover:bg-[#F7F7F7] transition-colors"
-                                        >
-                                            <td className="py-4 px-4">
-                                                <p className="font-semibold text-[#0B0F0E]">{customer.name}</p>
-                                                <p className="text-sm text-[#818B9C]">{customer.address}</p>
-                                            </td>
-                                            <td className="py-4 px-4">
-                                                <div className="space-y-1">
-                                                    <div className="flex items-center gap-2 text-sm">
-                                                        <FaPhone className="text-[#C85A3A] w-3 h-3 shrink-0" />
-                                                        <span className="text-[#0B0F0E]">{customer.phone}</span>
-                                                    </div>
-                                                    {customer.email && (
-                                                        <div className="flex items-center gap-2 text-sm">
-                                                            <FaEnvelope className="text-[#C85A3A] w-3 h-3 shrink-0" />
-                                                            <span className="text-[#818B9C] truncate max-w-37.5">{customer.email}</span>
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            </td>
-                                            <td className="py-4 px-4 text-center font-semibold text-[#0B0F0E]">
-                                                {customer.totalOrders}
-                                            </td>
-                                            <td className="py-4 px-4 text-right font-bold text-[#C85A3A]">
-                                                ৳{customer.totalSpent.toLocaleString()}
-                                            </td>
-                                            <td className="py-4 px-4 text-center">
-                                                {customer.cancelledOrders > 0 ? (
-                                                    <span className={`inline-block px-3 py-1 rounded-full text-sm font-semibold ${customer.cancelledOrders >= 3
-                                                        ? 'bg-red-100 text-red-700'
-                                                        : 'bg-orange-100 text-orange-700'
-                                                        }`}>
-                                                        {customer.cancelledOrders}
-                                                    </span>
-                                                ) : (
-                                                    <span className="inline-block px-3 py-1 rounded-full text-sm font-semibold bg-green-100 text-green-700">
-                                                        0
-                                                    </span>
-                                                )}
-                                            </td>
-                                            <td className="py-4 px-4 text-sm text-[#818B9C]">
-                                                {new Date(customer.lastOrder).toLocaleDateString('en-GB')}
-                                            </td>
-                                            <td className="py-4 px-4 text-center">
-                                                <button
-                                                    onClick={() => setSelectedCustomer(customer)}
-                                                    className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                                                    title="View Details"
-                                                >
-                                                    <FaEye />
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-
-                        {filteredCustomers.length === 0 && searchQuery && (
-                            <div className="text-center py-12 text-[#818B9C]">
-                                No customers match &quot;{searchQuery}&quot;
-                            </div>
-                        )}
-                    </div>
-                )}
-            </div>
-
-            {/* Customer Detail Modal */}
-            {selectedCustomer && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-                    <div className="bg-white rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-
-                        <div className="sticky top-0 bg-white border-b border-[#E4E9EE] p-6 flex items-center justify-between">
-                            <h2 className="text-2xl font-bold text-[#0B0F0E]">Customer Details</h2>
-                            <button
-                                onClick={() => setSelectedCustomer(null)}
-                                className="p-2 hover:bg-[#F7F7F7] rounded-lg transition-colors text-xl"
-                            >
-                                ✕
-                            </button>
-                        </div>
-
-                        <div className="p-6 space-y-6">
-                            {/* Personal Info */}
-                            <div>
-                                <h3 className="text-lg font-semibold text-[#0B0F0E] mb-4">Personal Information</h3>
-                                <div className="space-y-3 bg-[#F7F7F7] p-4 rounded-lg">
-                                    <p className="font-semibold text-[#0B0F0E]">{selectedCustomer.name}</p>
-                                    <div className="flex items-center gap-2">
-                                        <FaPhone className="text-[#C85A3A]" />
-                                        <span className="text-[#0B0F0E]">{selectedCustomer.phone}</span>
-                                    </div>
-                                    {selectedCustomer.email && (
-                                        <div className="flex items-center gap-2">
-                                            <FaEnvelope className="text-[#C85A3A]" />
-                                            <span className="text-[#0B0F0E]">{selectedCustomer.email}</span>
-                                        </div>
-                                    )}
-                                    <div className="flex items-start gap-2">
-                                        <FaMapMarkerAlt className="text-[#C85A3A] mt-1" />
-                                        <span className="text-[#0B0F0E]">{selectedCustomer.address}</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Order Statistics */}
-                            <div>
-                                <h3 className="text-lg font-semibold text-[#0B0F0E] mb-4">Order Statistics</h3>
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div className="bg-blue-50 p-4 rounded-lg">
-                                        <p className="text-sm text-[#818B9C] mb-1">Total Orders</p>
-                                        <p className="text-2xl font-bold text-blue-600">{selectedCustomer.totalOrders}</p>
-                                    </div>
-                                    <div className="bg-green-50 p-4 rounded-lg">
-                                        <p className="text-sm text-[#818B9C] mb-1">Total Spent</p>
-                                        <p className="text-2xl font-bold text-green-600">
-                                            ৳{selectedCustomer.totalSpent.toLocaleString()}
-                                        </p>
-                                    </div>
-                                    <div className="bg-red-50 p-4 rounded-lg">
-                                        <p className="text-sm text-[#818B9C] mb-1">Cancelled</p>
-                                        <p className="text-2xl font-bold text-red-600">{selectedCustomer.cancelledOrders}</p>
-                                    </div>
-                                    <div className="bg-purple-50 p-4 rounded-lg">
-                                        <p className="text-sm text-[#818B9C] mb-1">Last Order</p>
-                                        <p className="text-lg font-semibold text-purple-600">
-                                            {new Date(selectedCustomer.lastOrder).toLocaleDateString('en-GB')}
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+            {!isLoading && !isError && customers.length > 0 && (
+                <div className="grid grid-cols-3 gap-3 mb-6">
+                    {[
+                        { label: 'Customers', value: customers.length },
+                        { label: 'Repeat customers', value: repeatCustomers },
+                        { label: 'Frequent cancellers', value: frequentCancellers.length },
+                    ].map((s) => (
+                        <Card key={s.label} className="px-4 py-3">
+                            <p className="text-xs font-medium text-muted">{s.label}</p>
+                            <p className="text-xl font-semibold text-ink tabular-nums">{s.value}</p>
+                        </Card>
+                    ))}
                 </div>
             )}
+
+            <Card className="overflow-hidden">
+                <div className="flex flex-col gap-3 p-4 border-b border-line sm:flex-row sm:items-center">
+                    <SearchInput
+                        label="Search customers"
+                        placeholder="Search by name, phone, or email..."
+                        value={searchQuery}
+                        onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
+                        containerClassName="flex-1"
+                    />
+                    <div className="flex items-center gap-2 sm:w-56">
+                        <label htmlFor="customer-sort" className="text-sm text-muted whitespace-nowrap">Sort by</label>
+                        <Select id="customer-sort" value={sortKey} onChange={(e) => setSortKey(e.target.value as SortKey)} className="h-10 py-0">
+                            {(Object.keys(SORTS) as SortKey[]).map((k) => <option key={k} value={k}>{SORTS[k].label}</option>)}
+                        </Select>
+                    </div>
+                </div>
+
+                {isError ? (
+                    <ErrorState message={getApiErrorMessage(error, "Couldn't load customers.")} onRetry={() => refetch()} retrying={isFetching} />
+                ) : !isLoading && customers.length === 0 ? (
+                    <EmptyState
+                        icon={<FaUsers />}
+                        title="No customer data yet"
+                        description="Customer info will appear here automatically once orders are placed."
+                    />
+                ) : !isLoading && filteredCustomers.length === 0 ? (
+                    <EmptyState
+                        icon={<FaUsers />}
+                        title={`No customers match "${searchQuery}"`}
+                        description="Check the spelling or search by phone number."
+                        action={<Button variant="secondary" size="sm" onClick={() => setSearchQuery('')}>Clear search</Button>}
+                    />
+                ) : (
+                    <>
+                        <Table className="hidden md:block">
+                            <thead>
+                                <tr>
+                                    <Th>Customer</Th>
+                                    <Th>Contact</Th>
+                                    <Th align="center">Orders</Th>
+                                    <Th align="right">Total Spent</Th>
+                                    <Th align="center">Cancelled</Th>
+                                    <Th>Last Order</Th>
+                                    <Th align="right">Actions</Th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {isLoading ? <TableSkeletonRows rows={6} cols={7} /> : pageRows.map((customer) => (
+                                    <tr key={customer.phone} className={trClasses}>
+                                        <Td>
+                                            <p className="font-medium text-ink">{customer.name}</p>
+                                            <p className="text-xs text-muted">{customer.address}</p>
+                                        </Td>
+                                        <Td>
+                                            <p className="text-ink-soft">{customer.phone}</p>
+                                            {customer.email && <p className="text-xs text-muted truncate max-w-48">{customer.email}</p>}
+                                        </Td>
+                                        <Td align="center" className="font-semibold text-ink tabular-nums">{customer.totalOrders}</Td>
+                                        <Td align="right" className="font-semibold text-ink tabular-nums">৳{customer.totalSpent.toLocaleString()}</Td>
+                                        <Td align="center"><CancelBadge count={customer.cancelledOrders} /></Td>
+                                        <Td className="text-muted whitespace-nowrap">{formatDate(customer.lastOrder)}</Td>
+                                        <Td align="right">
+                                            <IconButton label="View Details" tone="brand" onClick={() => setSelectedCustomer(customer)}>
+                                                <FaEye className="h-4 w-4" />
+                                            </IconButton>
+                                        </Td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </Table>
+
+                        <ul className="md:hidden divide-y divide-line">
+                            {isLoading
+                                ? Array.from({ length: 5 }).map((_, i) => <li key={i} className="p-4"><Skeleton className="h-12 w-full" /></li>)
+                                : pageRows.map((customer) => (
+                                    <li key={customer.phone}>
+                                        <button
+                                            type="button"
+                                            onClick={() => setSelectedCustomer(customer)}
+                                            className="w-full flex items-center justify-between gap-3 p-4 text-left hover:bg-canvas/60 transition-colors"
+                                        >
+                                            <div className="min-w-0">
+                                                <p className="font-medium text-ink truncate">{customer.name}</p>
+                                                <p className="text-xs text-muted">{customer.phone} · {customer.totalOrders} order{customer.totalOrders !== 1 ? 's' : ''}</p>
+                                            </div>
+                                            <div className="text-right shrink-0">
+                                                <p className="font-semibold text-ink tabular-nums">৳{customer.totalSpent.toLocaleString()}</p>
+                                                {customer.cancelledOrders > 0 && <p className="text-xs text-red-600">{customer.cancelledOrders} cancelled</p>}
+                                            </div>
+                                        </button>
+                                    </li>
+                                ))}
+                        </ul>
+                    </>
+                )}
+
+                {!isError && totalPages > 1 && (
+                    <div className="border-t border-line px-4 py-3">
+                        <Pagination page={currentPage} totalPages={totalPages} onPageChange={setPage} />
+                    </div>
+                )}
+            </Card>
+
+            {/* Customer Detail Modal */}
+            <Modal
+                open={!!selectedCustomer}
+                onClose={() => setSelectedCustomer(null)}
+                title="Customer Details"
+                size="lg"
+            >
+                {selectedCustomer && (
+                    <div className="space-y-6">
+                        <section>
+                            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted mb-2">Personal Information</h3>
+                            <div className="space-y-2 rounded-card border border-line p-4 text-sm">
+                                <p className="font-semibold text-ink text-base">{selectedCustomer.name}</p>
+                                <p className="flex items-center gap-2 text-ink-soft">
+                                    <FaPhone className="h-3 w-3 text-subtle" />
+                                    <a href={`tel:${selectedCustomer.phone}`} className="hover:text-brand">{selectedCustomer.phone}</a>
+                                </p>
+                                {selectedCustomer.email && (
+                                    <p className="flex items-center gap-2 text-ink-soft break-all">
+                                        <FaEnvelope className="h-3 w-3 text-subtle shrink-0" />
+                                        {selectedCustomer.email}
+                                    </p>
+                                )}
+                                <p className="flex items-start gap-2 text-ink-soft">
+                                    <FaMapMarkerAlt className="h-3 w-3 text-subtle mt-1 shrink-0" />
+                                    {selectedCustomer.address}
+                                </p>
+                            </div>
+                        </section>
+
+                        <section>
+                            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted mb-2">Order Statistics</h3>
+                            <div className="grid grid-cols-2 gap-3">
+                                {[
+                                    { label: 'Total Orders', value: selectedCustomer.totalOrders, tone: 'text-sky-700' },
+                                    { label: 'Total Spent', value: `৳${selectedCustomer.totalSpent.toLocaleString()}`, tone: 'text-emerald-700' },
+                                    { label: 'Cancelled', value: selectedCustomer.cancelledOrders, tone: 'text-red-700' },
+                                    { label: 'Last Order', value: formatDate(selectedCustomer.lastOrder), tone: 'text-ink' },
+                                ].map((s) => (
+                                    <div key={s.label} className="rounded-card bg-canvas p-4">
+                                        <p className="text-xs font-medium text-muted">{s.label}</p>
+                                        <p className={`mt-1 text-xl font-semibold tabular-nums ${s.tone}`}>{s.value}</p>
+                                    </div>
+                                ))}
+                            </div>
+                        </section>
+                    </div>
+                )}
+            </Modal>
         </div>
     );
 };

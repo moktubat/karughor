@@ -3,9 +3,11 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
+import { FaBoxOpen } from 'react-icons/fa';
 import { useLikedProducts } from '../../../hooks/useLikedProducts';
 import { ProductCard } from '@/components/common/ProductCard';
 import api from '@/lib/api';
+import { Button, Skeleton, EmptyState } from '@/components/ui';
 
 const INITIAL_DISPLAY = 12;
 const LOAD_MORE_COUNT = 8;
@@ -36,52 +38,51 @@ const ProductsSection = () => {
     };
 
     return (
-        <section className="bg-white w-full py-16 sm:py-12">
-            <div className="max-w-300 mx-auto px-4 md:px-0 flex flex-col items-center gap-12">
+        <section className="bg-surface w-full py-12 sm:py-16">
+            <div className="max-w-300 mx-auto px-4 sm:px-6 xl:px-0 flex flex-col items-center gap-8 sm:gap-10">
                 <div className="text-center">
-                    <h2 className="text-[#0B0F0E] text-4xl font-semibold leading-[140%] -tracking-[0.2px] sm:text-2xl">
+                    <h2 className="text-ink text-2xl sm:text-3xl font-semibold tracking-tight">
                         Popular Products on Karughor
                     </h2>
-                    <p className="text-[#818B9C] text-lg font-normal leading-[160%] mt-2 sm:text-base">
+                    <p className="text-muted text-sm sm:text-base mt-2">
                         Discover the top trending handcrafted products
                     </p>
                 </div>
 
                 {isLoading ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 w-full">
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 w-full">
                         {Array.from({ length: 8 }).map((_, i) => (
-                            <div key={i} className="h-64 bg-gray-100 rounded-lg animate-pulse" />
+                            <div key={i} className="rounded-card border border-line overflow-hidden">
+                                <Skeleton className="aspect-square w-full rounded-none" />
+                                <div className="p-4 space-y-2"><Skeleton className="h-4 w-3/4" /><Skeleton className="h-4 w-1/3" /></div>
+                            </div>
                         ))}
                     </div>
                 ) : products.length === 0 ? (
-                    <div className="text-center py-10 text-[#818B9C]">
-                        No products yet. Add products from the admin panel.
-                    </div>
+                    <EmptyState icon={<FaBoxOpen />} title="No products yet" description="Add products from the admin panel." />
                 ) : (
                     <>
-                        <div className="grid grid-cols-1 md:grid-cols-4 gap-5 w-full">
+                        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 w-full">
                             {products.slice(0, visibleCount).map((product: any) => (
-                                <ProductCard
-                                    key={product._id}
-                                    id={product._id}
-                                    name={product.name}
-                                    image={product.images?.[0] || 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&h=400&fit=crop'}
-                                    price={product.price}
-                                    originalPrice={product.originalPrice}
-                                    rating={product.rating}
-                                    isLiked={likedProducts.has(product._id)}
-                                    onToggleLike={toggleLike}
-                                    stock={product.stock}
-                                />
+                                <div key={product._id} className="animate-fade-in">
+                                    <ProductCard
+                                        id={product._id}
+                                        name={product.name}
+                                        image={product.images?.[0] || 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&h=400&fit=crop'}
+                                        price={product.price}
+                                        originalPrice={product.originalPrice}
+                                        rating={product.rating}
+                                        isLiked={likedProducts.has(product._id)}
+                                        onToggleLike={toggleLike}
+                                        stock={product.stock}
+                                    />
+                                </div>
                             ))}
                         </div>
 
-                        <button
-                            onClick={handleLoadMore}
-                            className="mt-5 px-4 py-2 border border-[#C85A3A] text-[#C85A3A] font-semibold text-lg rounded-lg transition-all hover:bg-[#C85A3A] hover:text-white sm:text-base sm:px-3 sm:py-2 cursor-pointer"
-                        >
+                        <Button variant="outline" size="lg" onClick={handleLoadMore}>
                             {allProductsVisible ? 'View All Products' : 'Load More'}
-                        </button>
+                        </Button>
                     </>
                 )}
             </div>

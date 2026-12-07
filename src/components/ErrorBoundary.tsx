@@ -1,7 +1,8 @@
 'use client';
 
 import React, { ErrorInfo, ReactNode } from 'react';
-import Link from 'next/link';
+import { FaExclamationTriangle } from 'react-icons/fa';
+import { Button, LinkButton } from '@/components/ui/Button';
 
 interface Props {
     children: ReactNode;
@@ -40,35 +41,31 @@ export class ErrorBoundary extends React.Component<Props, State> {
     render() {
         if (this.state.hasError) {
             return (
-                <div className="min-h-screen bg-white flex items-center justify-center px-4">
-                    <div className="max-w-md w-full text-center">
-                        <div className="text-6xl mb-6">😕</div>
+                <div role="alert" className="min-h-screen bg-canvas flex items-center justify-center px-4">
+                    <div className="max-w-md w-full text-center rounded-dialog border border-line bg-surface p-8 shadow-raised">
+                        <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-full bg-red-50 text-red-500">
+                            <FaExclamationTriangle className="h-6 w-6" aria-hidden />
+                        </div>
 
-                        <h1 className="text-2xl font-bold text-[#0B0F0E] mb-3">
+                        <h1 className="text-2xl font-semibold tracking-tight text-ink mb-2">
                             Something went wrong
                         </h1>
 
-                        <p className="text-[#818B9C] mb-2 text-sm">
+                        <p className="text-ink-soft mb-1 text-sm break-words">
                             {this.state.message}
                         </p>
 
-                        <p className="text-[#818B9C] mb-8 text-xs">
+                        <p className="text-muted mb-7 text-sm">
                             Try refreshing the page or go back home.
                         </p>
 
                         <div className="flex flex-col sm:flex-row gap-3 justify-center">
-                            <button
-                                onClick={this.handleRefresh}
-                                className="px-6 py-3 bg-[#C85A3A] text-white rounded-lg font-semibold hover:bg-[#A84830] transition-colors"
-                            >
+                            <Button size="lg" onClick={this.handleRefresh}>
                                 Refresh Page
-                            </button>
-
-                            <Link href="/" className="w-full sm:w-auto">
-                                <button className="px-6 py-3 border border-[#E4E9EE] text-[#0B0F0E] rounded-lg font-semibold hover:border-[#C85A3A] hover:text-[#C85A3A] transition-colors w-full">
-                                    Go Home
-                                </button>
-                            </Link>
+                            </Button>
+                            <LinkButton href="/" size="lg" variant="secondary">
+                                Go Home
+                            </LinkButton>
                         </div>
                     </div>
                 </div>

@@ -11,7 +11,7 @@ export default function ProfilePage() {
     return (
         <Suspense fallback={
             <div className="min-h-screen flex items-center justify-center">
-                <div className="text-[#818B9C]">Loading profile...</div>
+                <div className="text-muted">Loading profile...</div>
             </div>
         }>
             <ProfileClient />
